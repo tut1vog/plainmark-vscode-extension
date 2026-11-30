@@ -208,25 +208,13 @@ export const hide_marker = Decoration.mark({ class: 'plainmark-quote-marker' });
 // the caret enters a quote line and back when it leaves (BQ-R-11).
 const reveal_marker = Decoration.mark({ class: 'plainmark-quote-marker-revealed' });
 
-function depth_at_line(state: EditorState, line_from: number, line_to: number): number {
+// Fallback depth for a line that carries no QuoteMark of its own.
+function enclosing_quote_depth(state: EditorState, line_from: number): number {
   let depth = 0;
-  syntaxTree(state).iterate({
-    from: line_from,
-    to: line_to,
-    enter(node) {
-      if (node.name === 'QuoteMark') {
-        depth++;
-        return false;
-      }
-      return undefined;
-    },
-  });
-  if (depth === 0) {
-    const cursor = syntaxTree(state).cursorAt(line_from);
-    do {
-      if (cursor.name === 'Blockquote') depth++;
-    } while (cursor.parent());
-  }
+  const cursor = syntaxTree(state).cursorAt(line_from);
+  do {
+    if (cursor.name === 'Blockquote') depth++;
+  } while (cursor.parent());
   return depth;
 }
 
@@ -246,6 +234,25 @@ const blockquote_handler: NodeHandler = {
     const nest = list_nest_depth(node.node);
     const start_line = state.doc.lineAt(node.from).number;
     const end_line = state.doc.lineAt(node.to).number;
+
+    // One pass hides the markers and counts each line's QuoteMarks (its depth).
+    const marks_per_line = new Array<number>(end_line - start_line + 1).fill(0);
+    syntaxTree(state).iterate({
+      from: node.from,
+      to: node.to,
+      enter(child) {
+        if (child.name === 'QuoteMark') {
+          const line = state.doc.lineAt(child.from);
+          marks_per_line[line.number - start_line]++;
+          const hide_to = marker_end_with_space(state.doc, child.to);
+          // Per-line reveal: the active line shows the `>` as editable text, but
+          // still in the indent-pinned slot so the content keeps its column.
+          const revealed = line_revealed(state, line.from, line.to);
+          decorations.push((revealed ? reveal_marker : hide_marker).range(child.from, hide_to));
+        }
+      },
+    });
+
     for (let i = start_line; i <= end_line; i++) {
       const line = state.doc.line(i);
       const lead = nest_indent_len(line.text);
@@ -259,7 +266,7 @@ const blockquote_handler: NodeHandler = {
       const text = line.text.slice(quote_col);
       // Depth (for the bars / data attribute) is parse-based; the indent magnitude
       // is the line's own literal prefix advance (quote_prefix_counts).
-      const raw_depth = depth_at_line(state, line.from, line.to);
+      const raw_depth = marks_per_line[i - start_line] || enclosing_quote_depth(state, line.from);
       const clamped = Math.min(Math.max(raw_depth, 1), MAX_DEPTH);
       const list_units = quoted_list_indent_units(state, line.from, line.text);
       // A quoted marker's ancestor count includes the list levels enclosing the
@@ -289,21 +296,6 @@ const blockquote_handler: NodeHandler = {
           : depth_line_decoration(clamped, first, nest);
       decorations.push(deco.range(line.from));
     }
-
-    syntaxTree(state).iterate({
-      from: node.from,
-      to: node.to,
-      enter(child) {
-        if (child.name === 'QuoteMark') {
-          const line = state.doc.lineAt(child.from);
-          const hide_to = marker_end_with_space(state.doc, child.to);
-          // Per-line reveal: the active line shows the `>` as editable text, but
-          // still in the indent-pinned slot so the content keeps its column.
-          const revealed = line_revealed(state, line.from, line.to);
-          decorations.push((revealed ? reveal_marker : hide_marker).range(child.from, hide_to));
-        }
-      },
-    });
 
     return decorations;
   },

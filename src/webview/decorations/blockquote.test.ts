@@ -1,4 +1,5 @@
 import { markdown } from '@codemirror/lang-markdown';
+import { syntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { GFM } from '@lezer/markdown';
 import { describe, expect, it } from 'vitest';
@@ -336,5 +337,59 @@ describe('BQ-E-8 BQ-R-4: tight nested marker', () => {
       hide(1, 2),
       hide(2, 4),
     ]);
+  });
+});
+
+describe('BQ-R-4: per-line depth from the single QuoteMark pass', () => {
+  // Reference: count each line's own QuoteMarks, else its enclosing Blockquotes.
+  function reference_depths(state: EditorState): Map<number, number> {
+    const out = new Map<number, number>();
+    for (let i = 1; i <= state.doc.lines; i++) {
+      const ln = state.doc.line(i);
+      let depth = 0;
+      syntaxTree(state).iterate({
+        from: ln.from,
+        to: ln.to,
+        enter(node) {
+          if (node.name === 'QuoteMark') depth++;
+        },
+      });
+      if (depth === 0) {
+        const cursor = syntaxTree(state).cursorAt(ln.from);
+        do {
+          if (cursor.name === 'Blockquote') depth++;
+        } while (cursor.parent());
+      }
+      out.set(ln.from, depth);
+    }
+    return out;
+  }
+
+  it('matches a per-line tree count across nested, list, code and paragraph lines', () => {
+    const doc = [
+      '> one',
+      '> two words',
+      '>> nested',
+      '> > > deep',
+      '> - item',
+      '>   - sub item',
+      '> ```',
+      '> code > not a mark',
+      '> ```',
+      '>',
+      ...Array.from({ length: 40 }, (_, i) => `> long paragraph line ${i}`),
+      '',
+      'after',
+      '',
+      '- > quoted in a list',
+      '  > second line',
+    ].join('\n');
+    const state = make_state(doc, doc.length);
+    const expected = reference_depths(state);
+    const lines = snapshot(state).filter((d) => d.kind === 'line');
+    expect(lines.length).toBeGreaterThan(50);
+    for (const d of lines) {
+      expect([d.from, d.depth]).toEqual([d.from, Math.min(Math.max(expected.get(d.from)!, 1), 6)]);
+    }
   });
 });
