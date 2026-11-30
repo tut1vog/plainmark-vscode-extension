@@ -1,4 +1,4 @@
-import { EditorSelection, type EditorState, type Extension } from '@codemirror/state';
+import { EditorSelection, type EditorState, type Extension, type Text } from '@codemirror/state';
 import { EditorView, type Panel, type ViewUpdate, runScopeHandlers } from '@codemirror/view';
 import {
   SearchQuery,
@@ -38,6 +38,13 @@ function el<K extends keyof HTMLElementTagNameMap>(
 // Beyond this the count reads "1000+"; the full-document scan stays bounded.
 const COUNT_CAP = 1000;
 
+interface MatchScan {
+  doc: Text;
+  query: SearchQuery;
+  from: number[];
+  to: number[];
+}
+
 function same_search(a: SearchQuery, b: SearchQuery): boolean {
   return (
     a.search === b.search &&
@@ -72,6 +79,8 @@ class PlainmarkSearchPanel implements Panel {
   readonly top = true;
   private query: SearchQuery;
   private pending: ReturnType<typeof setTimeout> | null = null;
+  private count_pending: ReturnType<typeof setTimeout> | null = null;
+  private scan: MatchScan | null = null;
   private readonly search_field: HTMLInputElement;
   private readonly replace_field: HTMLInputElement;
   private readonly case_field: HTMLInputElement;
@@ -196,11 +205,14 @@ class PlainmarkSearchPanel implements Panel {
         if (!effect.value.eq(this.query)) this.set_query(effect.value);
       }
     }
-    if (query_changed || update.docChanged || update.selectionSet) this.refresh_count();
+    if (query_changed) this.refresh_count();
+    else if (update.docChanged) this.schedule_count();
+    else if (update.selectionSet && this.count_pending === null) this.refresh_count();
   }
 
   destroy(): void {
     this.cancel();
+    this.cancel_count();
   }
 
   private keydown(e: KeyboardEvent): void {
@@ -280,21 +292,57 @@ class PlainmarkSearchPanel implements Panel {
     return true;
   }
 
+  private schedule_count(): void {
+    this.cancel_count();
+    this.count_pending = setTimeout(() => {
+      this.count_pending = null;
+      this.refresh_count();
+    }, this.debounce_ms);
+  }
+
+  private cancel_count(): void {
+    if (this.count_pending === null) return;
+    clearTimeout(this.count_pending);
+    this.count_pending = null;
+  }
+
+  private scan_matches(state: EditorState, query: SearchQuery): MatchScan {
+    const scan = this.scan;
+    if (scan && scan.doc === state.doc && same_search(scan.query, query)) return scan;
+    const from: number[] = [];
+    const to: number[] = [];
+    const cursor = query.getCursor(state);
+    for (let step = cursor.next(); !step.done && from.length < COUNT_CAP; step = cursor.next()) {
+      from.push(step.value.from);
+      to.push(step.value.to);
+    }
+    this.scan = { doc: state.doc, query, from, to };
+    return this.scan;
+  }
+
   private refresh_count(): void {
+    this.cancel_count();
     const { state } = this.view;
     const query = getSearchQuery(state);
     if (!query.valid) {
+      this.scan = null;
       this.count_el.textContent = '';
       this.count_el.classList.remove('plainmark-search-count-none');
       return;
     }
     const { from, to } = state.selection.main;
-    let total = 0;
+    const scan = this.scan_matches(state, query);
+    const total = scan.from.length;
+    let lo = 0;
+    let hi = total;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (scan.from[mid] < from) lo = mid + 1;
+      else hi = mid;
+    }
     let current = 0;
-    const cursor = query.getCursor(state);
-    for (let step = cursor.next(); !step.done && total < COUNT_CAP; step = cursor.next()) {
-      total++;
-      if (step.value.from === from && step.value.to === to) current = total;
+    for (let i = lo; i < total && scan.from[i] === from; i++) {
+      if (scan.to[i] === to) current = i + 1;
     }
     const total_text = total >= COUNT_CAP ? `${COUNT_CAP}+` : String(total);
     this.count_el.textContent =

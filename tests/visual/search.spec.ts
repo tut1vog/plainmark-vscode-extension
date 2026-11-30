@@ -266,7 +266,39 @@ describe('SHELL-X-18: match count in the find panel', () => {
     expect(count_text()).toBe('1 match');
     view.dispatch({ changes: { from: 0, insert: 'alpha ' } });
     await next_frame();
+    expect(count_text()).toBe('1 match');
+    await wait_ms(DEBOUNCE_MS + 50);
     expect(count_text()).toBe('2 matches');
+  });
+
+  it('places the selection by the cached scan without rescanning the document', async () => {
+    view = mount_editor(container, 'alpha '.repeat(1200) + '\n');
+    await next_frame();
+    const query = new SearchQuery({ search: 'alpha' });
+    let scans = 0;
+    const get_cursor = query.getCursor.bind(query);
+    query.getCursor = (...args: Parameters<SearchQuery['getCursor']>) => {
+      scans++;
+      return get_cursor(...args);
+    };
+    openSearchPanel(view);
+    view.dispatch({ effects: setSearchQuery.of(query) });
+    await next_frame();
+    expect(count_text()).toBe('1000+ matches');
+    scans = 0;
+    view.dispatch({ selection: { anchor: 6 * 36, head: 6 * 36 + 5 } });
+    await next_frame();
+    expect(count_text()).toBe('37 of 1000+');
+    view.dispatch({ selection: { anchor: 6 * 999, head: 6 * 999 + 5 } });
+    await next_frame();
+    expect(count_text()).toBe('1000 of 1000+');
+    view.dispatch({ selection: { anchor: 6 * 1000, head: 6 * 1000 + 5 } });
+    await next_frame();
+    expect(count_text()).toBe('1000+ matches');
+    view.dispatch({ selection: { anchor: 6 * 36, head: 6 * 36 + 4 } });
+    await next_frame();
+    expect(count_text()).toBe('1000+ matches');
+    expect(scans).toBe(0);
   });
 });
 
