@@ -573,6 +573,9 @@ export class PlainmarkEditorProvider implements vscode.CustomTextEditorProvider 
         case 'table_edit_error':
           try_handle_table_edit_error(message);
           return Promise.resolve();
+        case 'sync_apply_error':
+          try_handle_sync_apply_error(message);
+          return Promise.resolve();
         case 'paste_image':
           void handle_paste_image(message, document, webviewPanel.webview);
           return Promise.resolve();
@@ -762,6 +765,16 @@ function try_handle_table_edit_error(msg: WebviewToHostMessage | null): boolean 
   widget_log.error('table edit failed', { reason });
   void vscode.window.showErrorMessage(
     `Plainmark: a table edit could not be applied and was discarded (${reason})`,
+  );
+  return true;
+}
+
+function try_handle_sync_apply_error(msg: WebviewToHostMessage | null): boolean {
+  if (msg?.type !== 'sync_apply_error') return false;
+  const reason = typeof msg.reason === 'string' ? msg.reason : '<unknown>';
+  sync_log.error('webview sync apply failed', { reason });
+  void vscode.window.showErrorMessage(
+    `Plainmark: the editor failed to apply a document update and is out of sync; edits may not be saved until the editor is reopened (${reason})`,
   );
   return true;
 }

@@ -143,13 +143,13 @@ mounted by the webview bootstrap. Order and `Prec` are load-bearing. Section cod
 The host↔webview message *routing* the shell registers. The sync payload
 semantics are owned by `sync-and-persistence.md`. Section code `M`. The
 webview→host types are `ready`,
-`update`, `cursor_changed`, `link_click`, `style_load_error`, `table_edit_error`;
+`update`, `cursor_changed`, `link_click`, `style_load_error`, `table_edit_error`, `sync_apply_error`;
 the host→webview types are `sync`, `insert_table`, `insert_footnote`, `normalize_list_indent`, `style_reload`.
 
 - **SHELL-M-1** — The webview MUST install a single `window` `message` listener that dispatches by `msg.type`, ignoring any payload that is not an object, and MUST route `sync`, `insert_table`, `insert_footnote`, `normalize_list_indent`, and `style_reload` to their respective handlers.
   _Example:_ a `{ type: 'insert_table' }` message → `insert_table_at_caret(view)`; a malformed non-object payload → ignored.
 
-- **SHELL-M-2** — On the host side, `onDidReceiveMessage` MUST give the shell-owned sideband handlers (`link_click`, `style_load_error`, `table_edit_error`) first refusal before forwarding to the sync loop; a message consumed by a sideband handler MUST NOT reach `loop.handle_webview_message`.
+- **SHELL-M-2** — On the host side, `onDidReceiveMessage` MUST give the shell-owned sideband handlers (`link_click`, `style_load_error`, `table_edit_error`, `sync_apply_error`) first refusal before forwarding to the sync loop; a message consumed by a sideband handler MUST NOT reach `loop.handle_webview_message`.
   _Example:_ a `{ type: 'link_click', href }` is handled by `try_handle_link_click` and returns before the sync loop sees it.
 
 - **SHELL-M-3** — A `link_click` whose RFC-3986 scheme is on the external allowlist (`http`, `https`, `mailto`, `vscode`, `vscode-insiders`; matched case-insensitively) MUST be opened with `vscode.env.openExternal`; a `file:` href MUST be opened in-editor with `vscode.open`, never `openExternal`; any other scheme-bearing href MUST be dropped with no side effects; a document-relative href MUST be percent-decoded (falling back to the raw string on a malformed escape), resolved against the document directory, and opened with `vscode.open`; a bare `#fragment` MUST be ignored; a relative href on a parentless (e.g. `untitled:`) document MUST be dropped.

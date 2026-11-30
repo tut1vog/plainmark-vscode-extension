@@ -122,6 +122,15 @@ document.addEventListener('plainmark-table-edit-error', (event) => {
   post_message({ type: 'table_edit_error', reason });
 });
 
+const reported_sync_apply_errors = new Set<string>();
+function report_sync_apply_error(err: unknown): void {
+  const reason = err instanceof Error ? err.message : String(err);
+  // Each corrective sync retries the dispatch; notify once per distinct failure.
+  if (reported_sync_apply_errors.has(reason)) return;
+  reported_sync_apply_errors.add(reason);
+  post_message({ type: 'sync_apply_error', reason });
+}
+
 window.addEventListener('message', (event: MessageEvent) => {
   const msg = event.data as HostToWebviewMessage | null | undefined;
   if (!msg || typeof msg !== 'object') return;
@@ -141,12 +150,19 @@ window.addEventListener('message', (event: MessageEvent) => {
         );
         effects.push(EditorView.scrollIntoView(selection_anchor, { y: 'center' }));
       }
-      dispatch_host_sync_to_view(view, sync.text, effects, selection_anchor, () => {
-        // Composition-deferred syncs can settle out of order — never regress.
-        if (sync.version > last_applied_sync_version) {
-          last_applied_sync_version = sync.version;
-        }
-      });
+      dispatch_host_sync_to_view(
+        view,
+        sync.text,
+        effects,
+        selection_anchor,
+        () => {
+          // Composition-deferred syncs can settle out of order — never regress.
+          if (sync.version > last_applied_sync_version) {
+            last_applied_sync_version = sync.version;
+          }
+        },
+        report_sync_apply_error,
+      );
       // VS Code focuses the webview iframe but not the inner CM6
       // contenteditable on a text editor → Plainmark toggle, so the caret CM6
       // tracks in state stays invisible (no .cm-cursor render without focus).

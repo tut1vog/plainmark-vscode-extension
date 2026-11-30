@@ -43,6 +43,11 @@ interface WebviewTableEditErrorMessage {
   reason: string;
 }
 
+interface WebviewSyncApplyErrorMessage {
+  type: 'sync_apply_error';
+  reason: string;
+}
+
 export interface WebviewPasteImageMessage {
   type: 'paste_image';
   // Correlates the reply; a late or duplicate reply for another request is dropped.
@@ -66,6 +71,7 @@ export type WebviewToHostMessage =
   | WebviewLinkClickMessage
   | WebviewStyleLoadErrorMessage
   | WebviewTableEditErrorMessage
+  | WebviewSyncApplyErrorMessage
   | WebviewPasteImageMessage
   | WebviewReadClipboardMessage;
 

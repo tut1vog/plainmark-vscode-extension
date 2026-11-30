@@ -321,7 +321,7 @@ describe('dispatch_host_sync — CJK IME composition guard SYNC-G-7', () => {
     const fake_defer = (_cb: () => void, delay: number) => {
       calls.push({ delay });
     };
-    dispatch_host_sync(h.view, '中，文', [], undefined, undefined, fake_defer);
+    dispatch_host_sync(h.view, '中，文', [], undefined, undefined, undefined, fake_defer);
     expect(h.dispatched).toHaveLength(0);
     expect(calls).toHaveLength(1);
     expect(calls[0]!.delay).toBeGreaterThanOrEqual(50);
@@ -333,7 +333,7 @@ describe('dispatch_host_sync — CJK IME composition guard SYNC-G-7', () => {
     const fake_defer = (cb: () => void) => {
       scheduled = cb;
     };
-    dispatch_host_sync(h.view, '中，文', [], undefined, undefined, fake_defer);
+    dispatch_host_sync(h.view, '中，文', [], undefined, undefined, undefined, fake_defer);
     expect(h.dispatched).toHaveLength(0);
     expect(scheduled).not.toBeNull();
   });
@@ -355,7 +355,7 @@ describe('dispatch_host_sync — CJK IME composition guard SYNC-G-7', () => {
     const fake_defer = (cb: () => void) => {
       scheduled = cb;
     };
-    dispatch_host_sync(h.view, '中，文', [], undefined, undefined, fake_defer);
+    dispatch_host_sync(h.view, '中，文', [], undefined, undefined, undefined, fake_defer);
     expect(h.dispatched).toHaveLength(0);
 
     h.set_composing(false);
@@ -373,7 +373,7 @@ describe('dispatch_host_sync — CJK IME composition guard SYNC-G-7', () => {
     const fake_defer = (cb: () => void) => {
       scheduled = cb;
     };
-    dispatch_host_sync(h.view, 'XYZ', [], undefined, undefined, fake_defer);
+    dispatch_host_sync(h.view, 'XYZ', [], undefined, undefined, undefined, fake_defer);
     h.set_composing(false);
     scheduled!();
     expect(h.dispatched).toHaveLength(1);
@@ -388,7 +388,7 @@ describe('dispatch_host_sync — CJK IME composition guard SYNC-G-7', () => {
       scheduled = cb;
     };
     let applied = 0;
-    dispatch_host_sync(h.view, '中，文', [], undefined, () => applied++, fake_defer);
+    dispatch_host_sync(h.view, '中，文', [], undefined, () => applied++, undefined, fake_defer);
     for (let i = 0; i < 49; i++) scheduled!();
     expect(h.dispatched).toHaveLength(0);
     expect(applied).toBe(0);
@@ -404,9 +404,9 @@ describe('dispatch_host_sync — CJK IME composition guard SYNC-G-7', () => {
     const fake_defer = (cb: () => void) => {
       scheduled.push(cb);
     };
-    dispatch_host_sync(h.view, 'OLD', [], undefined, undefined, fake_defer);
+    dispatch_host_sync(h.view, 'OLD', [], undefined, undefined, undefined, fake_defer);
     for (let i = 0; i < 49; i++) scheduled.shift()!();
-    dispatch_host_sync(h.view, 'NEW', [], undefined, undefined, fake_defer);
+    dispatch_host_sync(h.view, 'NEW', [], undefined, undefined, undefined, fake_defer);
     scheduled.shift()!(); // the old sync's 50th retry — bound reached, but superseded
     expect(h.dispatched).toHaveLength(0);
   });
@@ -437,7 +437,7 @@ describe('dispatch_host_sync — CJK IME composition guard SYNC-G-7', () => {
       scheduled = cb;
     };
     let applied = 0;
-    dispatch_host_sync(h.view, '中，文', [], undefined, () => applied++, fake_defer);
+    dispatch_host_sync(h.view, '中，文', [], undefined, () => applied++, undefined, fake_defer);
     expect(applied).toBe(0);
 
     h.set_composing(false);
@@ -459,7 +459,7 @@ describe('dispatch_host_sync — CJK IME composition guard SYNC-G-7', () => {
     };
     let stale_applied = 0;
     // S1 arrives mid-composition → deferred.
-    dispatch_host_sync(h.view, 'S1 external edit', [], undefined, () => stale_applied++, fake_defer);
+    dispatch_host_sync(h.view, 'S1 external edit', [], undefined, () => stale_applied++, undefined, fake_defer);
     expect(h.dispatched).toHaveLength(0);
 
     // Composition ends; a newer sync S2 arrives and applies immediately.
@@ -482,9 +482,9 @@ describe('dispatch_host_sync — CJK IME composition guard SYNC-G-7', () => {
     const fake_defer = (cb: () => void) => {
       scheduled.push(cb);
     };
-    dispatch_host_sync(h.view, 'S1', [], undefined, undefined, fake_defer);
+    dispatch_host_sync(h.view, 'S1', [], undefined, undefined, undefined, fake_defer);
     // S2 arrives while composition is still active — both are now deferred.
-    dispatch_host_sync(h.view, 'S2', [], undefined, undefined, fake_defer);
+    dispatch_host_sync(h.view, 'S2', [], undefined, undefined, undefined, fake_defer);
     expect(scheduled).toHaveLength(2);
 
     h.set_composing(false);
@@ -507,6 +507,64 @@ describe('dispatch_host_sync — CJK IME composition guard SYNC-G-7', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('dispatch_host_sync — dispatch failure is reported SYNC-H-9', () => {
+  function throwing_view(): SyncDispatchView {
+    return {
+      composing: false,
+      compositionStarted: false,
+      state: { doc: { toString: () => 'old' } },
+      dispatch: () => {
+        throw new Error('boom');
+      },
+    };
+  }
+
+  it('a throwing dispatch calls on_error instead of escaping, and on_applied stays silent', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const errors: unknown[] = [];
+    let applied = 0;
+    expect(() =>
+      dispatch_host_sync(
+        throwing_view(),
+        'new',
+        [],
+        undefined,
+        () => applied++,
+        (e) => errors.push(e),
+      ),
+    ).not.toThrow();
+    expect(errors).toHaveLength(1);
+    expect((errors[0] as Error).message).toBe('boom');
+    expect(applied).toBe(0);
+    quiet.mockRestore();
+  });
+
+  it('a composition-deferred retry that throws is reported too', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const h = make_fake_view('old', { composing: true });
+    let scheduled: (() => void) | null = null;
+    const errors: unknown[] = [];
+    dispatch_host_sync(
+      h.view,
+      'new',
+      [],
+      undefined,
+      undefined,
+      (e) => errors.push(e),
+      (cb) => {
+        scheduled = cb;
+      },
+    );
+    h.set_composing(false);
+    h.view.dispatch = () => {
+      throw new Error('late');
+    };
+    expect(() => scheduled!()).not.toThrow();
+    expect(errors).toHaveLength(1);
+    quiet.mockRestore();
   });
 });
 

@@ -159,6 +159,9 @@ export function dispatch_host_sync(
   // superseded sync. The caller's base-version bookkeeping must track
   // applied syncs only.
   on_applied?: () => void,
+  // A throwing dispatch leaves the base version behind, so the host rejects
+  // every later update as stale; the caller must surface it.
+  on_error?: (err: unknown) => void,
   defer: DeferScheduler = (cb, ms) => {
     setTimeout(cb, ms);
   },
@@ -178,16 +181,19 @@ export function dispatch_host_sync(
       return;
     }
     const current = view.state.doc.toString();
-    if (text === current) {
-      if (selection_anchor !== undefined) {
+    try {
+      if (text !== current) {
+        view.dispatch(make_sync_transaction_spec(current, text, effects, selection_anchor));
+      } else if (selection_anchor !== undefined) {
         view.dispatch({ selection: { anchor: selection_anchor }, effects });
       } else if (effects.length > 0) {
         view.dispatch({ effects });
       }
-      on_applied?.();
+    } catch (err) {
+      log.error('sync: dispatch threw', err);
+      on_error?.(err);
       return;
     }
-    view.dispatch(make_sync_transaction_spec(current, text, effects, selection_anchor));
     on_applied?.();
   };
   attempt();
@@ -201,6 +207,7 @@ export function dispatch_host_sync_to_view(
   effects: StateEffect<unknown>[] = [],
   selection_anchor?: number,
   on_applied?: () => void,
+  on_error?: (err: unknown) => void,
 ): void {
   dispatch_host_sync(
     view as unknown as SyncDispatchView,
@@ -208,5 +215,6 @@ export function dispatch_host_sync_to_view(
     effects,
     selection_anchor,
     on_applied,
+    on_error,
   );
 }
