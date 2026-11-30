@@ -2,6 +2,25 @@
 
 All notable changes to the Plainmark extension are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **The editor opens faster** — code-block syntax colouring now loads the first time a document has a fenced code block with a language tag, so until it arrives that block briefly shows uncoloured text.
+- **Typing in large tables is faster** — editing one cell no longer redraws every other cell, so images in other cells stay in place instead of reloading.
+- **Long blockquotes stay responsive** — typing and moving the caret inside a very long single-paragraph quote is much faster.
+- **The find panel no longer slows caret movement in large documents** — after an edit, the match count now updates once you pause typing.
+- **Faster typing and word count in large documents** — keystrokes queued while an earlier one is still being saved are merged, and the word count is computed faster, especially for CJK text.
+
+### Fixed
+
+- **A failed update now says the editor is out of sync** — if the editor ever fails to apply a change from the document, Plainmark shows an error instead of silently not saving later edits.
+- **Mermaid diagrams keep the right colours after a quick theme switch** — switching themes back and forth while a diagram was still rendering could leave it in the other theme's palette.
+
+### Security
+
+- **Stricter editor webview policy** — the editor now blocks form submission and base-URL rewriting, and escapes every setting value it embeds so none can inject a script.
+
 ## [1.14.1] - 2026-11-10
 
 ### Changed
