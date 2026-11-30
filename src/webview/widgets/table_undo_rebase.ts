@@ -131,8 +131,17 @@ function rebase_subview_to_cell(
 // reactivate. The change ranges over a table are the whole serialized table on
 // either side, so we identify the cell by diffing pre/post trimmed cell text
 // table-by-table.
-function find_landing_no_snapshot(pre: EditorState, post: EditorState): Landing | null {
-  const post_tables = find_tables(post);
+function find_landing_no_snapshot(
+  pre: EditorState,
+  post: EditorState,
+  changes: ChangeDesc,
+): Landing | null {
+  const touched: Array<[number, number]> = [];
+  changes.iterChangedRanges((_fa, _ta, from_b, to_b) => touched.push([from_b, to_b]));
+  // Only a table the undo rewrote can hold the landing cell; diffing the rest is wasted work.
+  const post_tables = find_tables(post).filter((t) =>
+    touched.some(([from, to]) => from <= t.to && t.from <= to),
+  );
   if (post_tables.length === 0) return null;
   const pre_tables = find_tables(pre);
   for (const pt of post_tables) {
@@ -200,7 +209,7 @@ export const table_undo_rebase = ViewPlugin.fromClass(
       const snapshot = get_active_cell_snapshot(vu.view);
 
       if (snapshot === null) {
-        const landing = find_landing_no_snapshot(pre, post);
+        const landing = find_landing_no_snapshot(pre, post, tr.changes);
         if (landing !== null) {
           request_cell_focus(vu.view, landing.table_from, landing.row, landing.col);
         }

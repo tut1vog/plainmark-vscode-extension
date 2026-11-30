@@ -241,6 +241,38 @@ describe('rebase-on-undo ViewPlugin', () => {
     expect(active_cell_coords()).toEqual({ row: 1, col: 0, table_from: 0 });
   });
 
+  it('TBL-I-18: Mod-z with no active cell lands in the table the undo touched, not an earlier one', async () => {
+    const doc = SAMPLE_TABLE + '\nmid\n\n' + SAMPLE_TABLE;
+    view = mount_editor(container, doc);
+    const second_from = doc.lastIndexOf('| a |');
+    const cell_pos = doc.lastIndexOf('| 5 |') + 2;
+    view.dispatch({
+      changes: { from: cell_pos, to: cell_pos + 1, insert: 'q' },
+      userEvent: 'input.type',
+    });
+    await next_frame();
+    expect(active_subview_container()).toBeNull();
+
+    undo(view);
+    await settle();
+
+    expect(active_cell_coords()).toEqual({ row: 2, col: 1, table_from: second_from });
+  });
+
+  it('TBL-I-18: Mod-z of a prose-only edit with no active cell activates no cell', async () => {
+    const doc = SAMPLE_TABLE + '\nmid\n\n' + SAMPLE_TABLE;
+    view = mount_editor(container, doc);
+    const mid = doc.indexOf('mid');
+    view.dispatch({ changes: { from: mid, insert: 'x' }, userEvent: 'input.type' });
+    await next_frame();
+
+    undo(view);
+    await settle();
+
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(active_subview_container()).toBeNull();
+  });
+
   // Scenario (e) — `|` autocomplete inserts a table; Mod-z reverts the insertion.
   // No table → no widget → subview destroyed; no reactivation possible.
   it('TBL-I-18: (e) Mod-z after `|` autocomplete reverts the table; subview is destroyed, no reactivation', async () => {
