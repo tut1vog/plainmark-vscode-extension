@@ -32,6 +32,7 @@ export interface WebviewHtmlInput {
   scriptUri: string;
   mathjaxUri: string;
   mermaidUri: string;
+  grammarsUri: string;
   // Bundled-font base URL (trailing slash included by the caller).
   fontsBase: string;
   // Normalized theme id (constrained to the ThemeId union) — injected as the
@@ -59,6 +60,7 @@ export function build_webview_html(input: WebviewHtmlInput): string {
     scriptUri,
     mathjaxUri,
     mermaidUri,
+    grammarsUri,
     fontsBase,
     themeId,
     themeCss,
@@ -104,6 +106,7 @@ export function build_webview_html(input: WebviewHtmlInput): string {
   <script nonce="${nonce}">window.__mathjax_font_url = ${inline_json(fontsBase)};</script>
   <script nonce="${nonce}">window.__plainmark_mathjax = ${inline_json({ url: mathjaxUri, nonce })};</script>
   <script nonce="${nonce}">window.__plainmark_mermaid = ${inline_json({ url: mermaidUri, nonce })};</script>
+  <script nonce="${nonce}">window.__plainmark_grammars = ${inline_json({ url: grammarsUri, nonce })};</script>
   <script nonce="${nonce}">window.__plainmark_theme = ${inline_json(themeId)};</script>
   <script nonce="${nonce}">window.__plainmark_table_keybindings = ${inline_json(keybindings)};</script>
   <script nonce="${nonce}">window.__plainmark_paste_table_conversion = ${inline_json(pasteTableConversion)};</script>

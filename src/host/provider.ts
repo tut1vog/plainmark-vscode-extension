@@ -718,6 +718,7 @@ export class PlainmarkEditorProvider implements vscode.CustomTextEditorProvider 
       scriptUri: asWebviewUri('dist', 'webview.js'),
       mathjaxUri: asWebviewUri('dist', 'mathjax.js'),
       mermaidUri: asWebviewUri('dist', 'mermaid.js'),
+      grammarsUri: asWebviewUri('dist', 'grammars.js'),
       fontsBase: `${asWebviewUri('dist', 'fonts')}/`,
       themeId: theme_id,
       themeCss: theme_css_for(theme_id),

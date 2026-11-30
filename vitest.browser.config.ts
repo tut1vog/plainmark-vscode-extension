@@ -19,7 +19,7 @@ export default defineConfig({
     include: ['tests/visual/**/*.spec.ts'],
     testTimeout: 60000,
     hookTimeout: 60000,
-    setupFiles: ['./tests/visual/console-sentinel.ts'],
+    setupFiles: ['./tests/visual/console-sentinel.ts', './tests/visual/grammars-boot.ts'],
     browser: {
       enabled: true,
       provider: playwright(),

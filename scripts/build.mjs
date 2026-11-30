@@ -18,6 +18,50 @@ const common = {
   define: { PLAINMARK_TEST_HOOK: 'false' },
 };
 
+// The webview keeps @codemirror/language-data's registry (names, aliases) but
+// none of its grammars: its dynamic imports become stubs, and the grammars ship
+// as dist/grammars.js, injected on demand by src/webview/grammar_loader.ts.
+const stub_grammar_imports = {
+  name: 'stub-grammar-imports',
+  setup(build) {
+    build.onResolve({ filter: /^@codemirror\// }, (args) =>
+      args.kind === 'dynamic-import' &&
+      /[\\/]@codemirror[\\/]language-data[\\/]/.test(args.importer)
+        ? { path: args.path, namespace: 'grammar-stub' }
+        : undefined,
+    );
+    build.onLoad({ filter: /.*/, namespace: 'grammar-stub' }, (args) => ({
+      contents: `throw new Error(${JSON.stringify(`${args.path} is only in dist/grammars.js`)});`,
+    }));
+  },
+};
+
+// Must match shared_modules in src/webview/grammar_loader.ts: grammars.js
+// borrows the webview's instances so facets, node props and tags are shared.
+const grammar_shared = [
+  '@codemirror/autocomplete',
+  '@codemirror/lang-markdown',
+  '@codemirror/lang-yaml',
+  '@codemirror/language',
+  '@codemirror/state',
+  '@codemirror/view',
+  '@lezer/common',
+  '@lezer/highlight',
+];
+const share_webview_modules = {
+  name: 'share-webview-modules',
+  setup(build) {
+    build.onResolve({ filter: /^@(codemirror|lezer)\/[^/]+$/ }, (args) =>
+      grammar_shared.includes(args.path)
+        ? { path: args.path, namespace: 'webview-shared' }
+        : undefined,
+    );
+    build.onLoad({ filter: /.*/, namespace: 'webview-shared' }, (args) => ({
+      contents: `module.exports = window.__plainmark_grammar_deps[${JSON.stringify(args.path)}];`,
+    }));
+  },
+};
+
 const configs = [
   {
     ...common,
@@ -44,6 +88,16 @@ const configs = [
     platform: 'browser',
     format: 'iife',
     target: 'es2022',
+    plugins: [stub_grammar_imports],
+  },
+  {
+    ...common,
+    entryPoints: ['src/webview/grammars-bundle.ts'],
+    outfile: 'dist/grammars.js',
+    platform: 'browser',
+    format: 'iife',
+    target: 'es2022',
+    plugins: [share_webview_modules],
   },
   {
     ...common,

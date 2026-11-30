@@ -64,7 +64,7 @@ locks it down. Section code `W`.
 - **SHELL-W-7** — Script and asset URIs MUST be passed through `webview.asWebviewUri` rather than embedded as raw filesystem paths, so they resolve under the webview's sandboxed origin.
   _Example:_ `scriptUri = webview.asWebviewUri(…)` is interpolated into the `<script src>`.
 
-- **SHELL-W-8** `[smoke]` — The MathJax font base URL and the Mermaid module URL + nonce MUST be injected as nonce-scoped inline bootstrap `<script>` globals (`window.__mathjax_font_url`, `window.__plainmark_mermaid`) BEFORE the MathJax and main webview scripts load.
+- **SHELL-W-8** `[smoke]` — The MathJax font base URL and the Mermaid and code-fence grammars (CBLK-R-13) module URL + nonce MUST be injected as nonce-scoped inline bootstrap `<script>` globals (`window.__mathjax_font_url`, `window.__plainmark_mermaid`, `window.__plainmark_grammars`) BEFORE the MathJax and main webview scripts load.
   _Example:_ `<script nonce>window.__mathjax_font_url = "…"</script>` precedes `<script src="…">`.
 
 - **SHELL-W-9** — The `:root` defaults `<style>` MUST precede the user `plainmark.styles` `<link>` tags in document order, and both MUST precede the script tags, so user CSS overrides defaults and CM6's runtime style insertion stays lower-precedence. (Theme cascade detail owned by `theming.md`.)

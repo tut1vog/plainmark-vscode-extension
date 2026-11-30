@@ -6,6 +6,7 @@
     "src/webview/index.ts",
     "src/webview/mathjax-bundle.ts",
     "src/webview/mermaid-bundle.ts",
+    "src/webview/grammars-bundle.ts",
     "tests/**/*.{test,spec}.ts",
     "tests/integration/**/*.ts"
   ],

@@ -1,6 +1,11 @@
 import { languages } from '@codemirror/language-data';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { match_code_language } from './language_aliases.js';
+
+// Node has no dist/grammars.js to inject; load straight from the registry.
+vi.mock('./grammar_loader.js', () => ({
+  load_grammar: (name: string) => languages.find((l) => l.name === name)!.load(),
+}));
 
 function match(tag: string): string | undefined {
   return match_code_language(tag)?.name;

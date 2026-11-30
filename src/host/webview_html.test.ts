@@ -15,6 +15,7 @@ const CSP = 'vscode-webview://csp-src-token';
 const SCRIPT = 'https://uuid.vscode-webview.net/dist/webview.js';
 const MJ = 'https://uuid.vscode-webview.net/dist/mathjax.js';
 const MM = 'https://uuid.vscode-webview.net/dist/mermaid.js';
+const GR = 'https://uuid.vscode-webview.net/dist/grammars.js';
 const FONTS = 'https://uuid.vscode-webview.net/dist/fonts/';
 
 function html(
@@ -27,6 +28,7 @@ function html(
     scriptUri: SCRIPT,
     mathjaxUri: MJ,
     mermaidUri: MM,
+    grammarsUri: GR,
     fontsBase: FONTS,
     themeId: 'default',
     themeCss: '',
@@ -134,8 +136,8 @@ describe('getNonce + nonce placement SHELL-W-3 SHELL-W-4', () => {
   it('SHELL-W-3: the CSP script-src nonce equals the nonce on every <script> tag', () => {
     const out = html({ themeCss: 'body{color:red}' });
     const script_tags = tags(out, 'script');
-    // 7 inline bootstrap scripts + 1 external src script.
-    expect(script_tags).toHaveLength(8);
+    // 8 inline bootstrap scripts + 1 external src script.
+    expect(script_tags).toHaveLength(9);
     for (const tag of script_tags) {
       expect(tag).toContain(`nonce="${NONCE}"`);
     }
@@ -149,15 +151,20 @@ describe('getNonce + nonce placement SHELL-W-3 SHELL-W-4', () => {
     for (const tag of style_tags) expect(tag).toContain(`nonce="${NONCE}"`);
   });
 
-  it('SHELL-W-8: the mathjax-font and mermaid bootstrap globals precede the main webview <script src>', () => {
+  it('SHELL-W-8: the mathjax-font, mermaid and grammars bootstrap globals precede the main webview <script src>', () => {
     const out = html();
     const mathjax_font = out.indexOf('window.__mathjax_font_url');
     const mermaid = out.indexOf('window.__plainmark_mermaid');
+    const grammars = out.indexOf(
+      `window.__plainmark_grammars = ${JSON.stringify({ url: GR, nonce: NONCE })}`,
+    );
     const main_script = out.indexOf(`src="${SCRIPT}"`);
     expect(mathjax_font).toBeGreaterThan(-1);
     expect(mermaid).toBeGreaterThan(-1);
+    expect(grammars).toBeGreaterThan(-1);
     expect(mathjax_font).toBeLessThan(main_script);
     expect(mermaid).toBeLessThan(main_script);
+    expect(grammars).toBeLessThan(main_script);
   });
 });
 
@@ -212,7 +219,7 @@ describe('user <link> href injection is neutralized SHELL-W-10', () => {
     // No attribute breakout, no injected script element.
     expect(out).not.toContain('"><script');
     expect(out).not.toContain('<script>alert(1)');
-    expect(tags(out, 'script')).toHaveLength(8); // still only the 8 legitimate scripts
+    expect(tags(out, 'script')).toHaveLength(9); // still only the 9 legitimate scripts
     // The dangerous characters survive as escaped entities inside the attribute.
     expect(out).toContain('&quot;');
     expect(out).toContain('&lt;script');
@@ -235,8 +242,8 @@ describe('inline keybindings JSON is </script>-neutralized SHELL-W-10', () => {
     // No breakout: no raw </script> from user input, no injected <script>.
     expect(out).not.toContain('</script><script>');
     expect(out).not.toContain('<script>alert(1)');
-    expect(tags(out, 'script')).toHaveLength(8);
-    expect(out.match(/<\/script>/g)).toHaveLength(8); // only the 8 legitimate closers
+    expect(tags(out, 'script')).toHaveLength(9);
+    expect(out.match(/<\/script>/g)).toHaveLength(9); // only the 9 legitimate closers
     // The value survives as <-escaped JSON, decoded to the real string at runtime.
     expect(out).toContain('\\u003c/script>\\u003cscript>alert(1)\\u003c/script>');
   });
@@ -260,6 +267,7 @@ describe('every inline bootstrap global is <-escaped SHELL-W-12', () => {
     ['__mathjax_font_url', { fontsBase: PAYLOAD }],
     ['__plainmark_mathjax', { mathjaxUri: PAYLOAD }],
     ['__plainmark_mermaid', { mermaidUri: PAYLOAD }],
+    ['__plainmark_grammars', { grammarsUri: PAYLOAD }],
     ['__plainmark_theme', { themeId: PAYLOAD }],
     ['__plainmark_table_keybindings', { keybindings: { insert_row_above: PAYLOAD } }],
   ] as const;
@@ -270,8 +278,8 @@ describe('every inline bootstrap global is <-escaped SHELL-W-12', () => {
       const out = html(input);
       expect(out).not.toContain('<script>alert(1)');
       expect(out).not.toContain('<!--');
-      expect(tags(out, 'script')).toHaveLength(8);
-      expect(out.match(/<\/script>/g)).toHaveLength(8);
+      expect(tags(out, 'script')).toHaveLength(9);
+      expect(out.match(/<\/script>/g)).toHaveLength(9);
       const line = out.split('\n').find((l) => l.includes(`window.${global} = `)) ?? '';
       const json = /= (.*);<\/script>$/.exec(line)?.[1] ?? '';
       expect(json).not.toContain('<');

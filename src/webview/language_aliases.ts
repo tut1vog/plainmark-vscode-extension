@@ -1,5 +1,17 @@
 import { LanguageDescription } from '@codemirror/language';
-import { languages } from '@codemirror/language-data';
+import { languages as registry } from '@codemirror/language-data';
+import { load_grammar } from './grammar_loader.js';
+
+// The registry's own load() is never called here: the webview build stubs its
+// grammar imports out, and each entry loads from dist/grammars.js instead.
+const languages = registry.map((l) =>
+  LanguageDescription.of({
+    name: l.name,
+    alias: l.alias,
+    extensions: l.extensions,
+    load: () => load_grammar(l.name),
+  }),
+);
 
 // CBLK-R-16 — fence-tag aliases layered over @codemirror/language-data.
 //
