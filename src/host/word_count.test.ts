@@ -57,6 +57,55 @@ describe('count_words — SHELL-C-13', () => {
   });
 });
 
+describe('count_words — matches the regex reference SHELL-C-13', () => {
+  // The pre-scan regex implementation, kept as the oracle for the scanning loop.
+  function reference(text: string): number {
+    const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu;
+    const punct = /[\u3000-\u303f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65]/gu;
+    const cjk_count = text.match(cjk)?.length ?? 0;
+    return cjk_count + (text.replace(cjk, ' ').replace(punct, ' ').match(/\S+/g)?.length ?? 0);
+  }
+
+  // Covers ASCII and Unicode whitespace, CJK punctuation edges, kana, Hangul,
+  // fullwidth forms, astral Han, emoji, and lone surrogates.
+  // prettier-ignore
+  const alphabet = [
+    'a', 'Z', '1', '#', '|', '-', ' ', '\t', '\n', '\r', '\v', '\f', '\x1c', '\u00a0', '\u1680',
+    '\u2000', '\u200a', '\u200b', '\u2028', '\u202f', '\u205f', '\u3000', '\ufeff', '中', '文', 'あ',
+    'ア', 'ｱ', 'ー', '々', '〆', '、', '。', '〿', '！', '／', '０', '：', '＠', 'Ａ', '［', '｀', 'ａ', '｛', '･',
+    'ｦ', '안', 'é', 'ß', '\u{20000}', '\u{1f600}', '\ud800', '\udc00',
+  ];
+
+  it('agrees on the hand-written cases', () => {
+    for (const text of [
+      '',
+      ' ',
+      '中',
+      'a中b',
+      'a，b',
+      '\u{20000}\u{20001}',
+      'x\u{1f600}y z',
+      '\ud800 \udc00',
+    ]) {
+      expect(count_words(text)).toBe(reference(text));
+    }
+  });
+
+  it('agrees on random mixed-script strings', () => {
+    let seed = 1;
+    const rand = (n: number): number => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % n;
+    };
+    for (let round = 0; round < 2000; round++) {
+      let text = '';
+      const len = rand(40);
+      for (let i = 0; i < len; i++) text += alphabet[rand(alphabet.length)];
+      expect(count_words(text), JSON.stringify(text)).toBe(reference(text));
+    }
+  });
+});
+
 describe('word_count_label — SHELL-C-13', () => {
   it('zero is plural', () => {
     expect(word_count_label(0)).toBe('0 Words');

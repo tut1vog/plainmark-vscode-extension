@@ -46,7 +46,7 @@ Notation in examples: `|` = caret, `→` = action/result, `\n` = literal newline
 - **SYNC-W-2** — A view update with no document change (`docChanged` false) MUST NOT post an `update` message.
   _Example:_ a selection-only transaction → no `update` posted (a `cursor_changed` may still be posted per SYNC-W-5).
 
-- **SYNC-W-3** — On receiving an `update` message that passes the base-version gate (SYNC-W-8), the host MUST translate the LF text to the document's native EOL and apply it as a single whole-document `WorkspaceEdit.replace` spanning `[positionAt(0), positionAt(getText().length)]`.
+- **SYNC-W-3** — On processing an `update` message that is not superseded (SYNC-W-10) and passes the base-version gate (SYNC-W-8), the host MUST translate the LF text to the document's native EOL and apply it as a single whole-document `WorkspaceEdit.replace` spanning `[positionAt(0), positionAt(getText().length)]`.
   _Example:_ webview `update` with `'a\nb'` on a CRLF document → host replaces the whole range with `'a\r\nb'`.
 
 - **SYNC-W-4** — The host MUST reject an `update` whose target URI does not equal the bound document's URI (`apply_full_replace` returns false without applying).
@@ -66,6 +66,9 @@ Notation in examples: `|` = caret, `→` = action/result, `\n` = literal newline
 
 - **SYNC-W-9** — The corrective `sync` of SYNC-W-8 MUST be posted once per rejected `base_version` while the host document stays at the version that corrective carried; further stale `update`s on the same base against the same host version are dropped without a repeat post. Once the host document advances (a new version), the next rejection posts a fresh corrective.
   _Example:_ two queued keystrokes both built on `base_version: 5` arrive after `sync` v7 → one corrective v7 `sync`, not two; a later external edit forwards `sync` v8 and a third stale `base_version: 5` update → a corrective v8 `sync`.
+
+- **SYNC-W-10** — Updates are processed one at a time on the serialized chain (no concurrent `applyEdit`). When an `update` reaches the head of that chain while a newer `update` is already queued behind it, the host MUST skip it — no base-version check, no corrective `sync`, no `applyEdit` — and let the newest queued `update` decide: it carries the whole doc text, so it subsumes the skipped one. The skipped update would have changed nothing the newer one is checked against (an applied update posts no `sync`, so `last_synced_version` is unmoved), so echo suppression (SYNC-G-2/3) and stale rejection (SYNC-W-8) apply to the newest update exactly as they would without coalescing.
+  _Example:_ an `applyEdit` for `ab` is in flight while updates `abc` and `abcd` arrive → `abc` is skipped, one whole-document replace with `abcd` follows, and its echo is suppressed.
 
 ## H — host → webview
 

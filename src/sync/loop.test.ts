@@ -426,14 +426,60 @@ describe('create_sync_loop SYNC-H-7 SYNC-G-2 SYNC-G-3 SYNC-G-4 SYNC-W-3 SYNC-W-4
     const loop = create_sync_loop(h.document, h.webview, h.applier);
     await loop.handle_webview_message({ type: 'ready' });
     const p1 = loop.handle_webview_message({ type: 'update', text: 'hello!', base_version: 1 });
-    const p2 = loop.handle_webview_message({ type: 'update', text: 'hello!?', base_version: 1 });
-
     await entered;
+    const p2 = loop.handle_webview_message({ type: 'update', text: 'hello!?', base_version: 1 });
     resolve_first();
     await Promise.all([p1, p2]);
 
     expect(seen_texts).toEqual(['hello', 'hello!']);
     expect(h.applies.length).toBe(2);
+  });
+
+  it('SYNC-W-10: updates queued behind an in-flight apply coalesce to the newest', async () => {
+    const h = make_harness('a');
+    let release!: () => void;
+    let signal_entered!: () => void;
+    const entered = new Promise<void>((r) => {
+      signal_entered = r;
+    });
+    const real_apply = h.applier.apply_full_replace;
+    h.applier.apply_full_replace = async (uri_string, lf_text) => {
+      const result = await real_apply(uri_string, lf_text);
+      if (h.applies.length === 1) {
+        await new Promise<void>((r) => {
+          release = r;
+          signal_entered();
+        });
+      }
+      return result;
+    };
+    const loop = create_sync_loop(h.document, h.webview, h.applier);
+    await loop.handle_webview_message({ type: 'ready' });
+    h.posted.length = 0;
+
+    const p1 = loop.handle_webview_message({ type: 'update', text: 'ab', base_version: 1 });
+    await entered;
+    const p2 = loop.handle_webview_message({ type: 'update', text: 'abc', base_version: 1 });
+    const p3 = loop.handle_webview_message({ type: 'update', text: 'abcd', base_version: 1 });
+    release();
+    await Promise.all([p1, p2, p3]);
+
+    expect(h.applies.map((a) => a.text)).toEqual(['ab', 'abcd']);
+    expect(h.document.get_text()).toBe('abcd');
+    loop.handle_text_document_change(h.document.uri_string);
+    expect(h.posted).toEqual([]);
+  });
+
+  it('SYNC-W-10: a superseded stale update posts no corrective; the newest one decides', async () => {
+    const h = make_harness('a');
+    const loop = create_sync_loop(h.document, h.webview, h.applier);
+    await loop.handle_webview_message({ type: 'ready' });
+    h.posted.length = 0;
+    const p1 = loop.handle_webview_message({ type: 'update', text: 'stale', base_version: 0 });
+    const p2 = loop.handle_webview_message({ type: 'update', text: 'fresh', base_version: 1 });
+    await Promise.all([p1, p2]);
+    expect(h.applies.map((a) => a.text)).toEqual(['fresh']);
+    expect(h.posted).toEqual([]);
   });
 
   it('ignores unknown / malformed messages', async () => {

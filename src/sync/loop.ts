@@ -81,6 +81,9 @@ export function create_sync_loop(
   // callbacks fired back-to-back each begin their async work before the prior
   // applyEdit settles, racing the document state read.
   let pending: Promise<void> = Promise.resolve();
+  // Sequence of the newest `update` enqueued. Each update carries the whole
+  // doc, so one superseded by a newer queued update is skipped (SYNC-W-10).
+  let latest_update_seq = 0;
 
   function remember_self_version(version: number): void {
     if (self_versions.includes(version)) return;
@@ -120,15 +123,21 @@ export function create_sync_loop(
       }
       return Promise.resolve();
     }
-    const this_run = pending.catch(() => undefined).then(() => process_webview_message(raw));
+    const seq =
+      message && typeof message === 'object' && message.type === 'update' ? ++latest_update_seq : 0;
+    const this_run = pending.catch(() => undefined).then(() => process_webview_message(raw, seq));
     pending = this_run.catch(() => undefined);
     return this_run;
   }
 
-  async function process_webview_message(raw: unknown): Promise<void> {
+  async function process_webview_message(raw: unknown, seq: number): Promise<void> {
     const message = raw as Partial<WebviewToHostMessage> | null | undefined;
     if (!message || typeof message !== 'object') return;
     if (message.type !== 'update') return;
+    if (seq !== latest_update_seq) {
+      log.debug('update superseded by a newer queued update, skipped');
+      return;
+    }
 
     const update = message as WebviewUpdateMessage;
     const incoming = update.text;
