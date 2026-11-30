@@ -103,7 +103,7 @@ function continuation_decorations(
 }
 
 export class ListBulletWidget extends WidgetType {
-  eq(): boolean {
+  override eq(): boolean {
     return true;
   }
   // The marker is drawn by the .plainmark-list-bullet::before theme rules
@@ -113,7 +113,7 @@ export class ListBulletWidget extends WidgetType {
     span.className = 'plainmark-list-bullet';
     return span;
   }
-  ignoreEvent(): boolean {
+  override ignoreEvent(): boolean {
     return false;
   }
 }
@@ -181,7 +181,7 @@ class TaskCheckboxWidget extends WidgetType {
   constructor(readonly checked: boolean) {
     super();
   }
-  eq(other: TaskCheckboxWidget): boolean {
+  override eq(other: TaskCheckboxWidget): boolean {
     return other.checked === this.checked;
   }
   toDOM(view: EditorView): HTMLElement {
@@ -200,7 +200,7 @@ class TaskCheckboxWidget extends WidgetType {
     });
     return input;
   }
-  ignoreEvent(): boolean {
+  override ignoreEvent(): boolean {
     return true;
   }
 }

@@ -237,7 +237,7 @@ export class MermaidWidget extends WidgetType {
     super();
   }
 
-  eq(other: MermaidWidget): boolean {
+  override eq(other: MermaidWidget): boolean {
     if (other.src !== this.src || other.theme !== this.theme) return false;
     const a = this.result;
     const b = other.result;
@@ -248,7 +248,7 @@ export class MermaidWidget extends WidgetType {
   }
 
   // Off-screen seed for CM6's height map; on-screen blocks are still measured.
-  get estimatedHeight(): number {
+  override get estimatedHeight(): number {
     const cached = cached_block_height(mermaid_cache_key(this.theme, this.src));
     return cached >= 0 ? cached : MERMAID_DEFAULT_HEIGHT_PX;
   }
@@ -278,7 +278,7 @@ export class MermaidWidget extends WidgetType {
   // caret inside to reveal source. A press on the block's horizontal scrollbar
   // (offsetY past the content box) must be ignored, else dragging the scrollbar
   // of a wide diagram reveals the raw source mid-drag. Mirrors math.ts.
-  ignoreEvent(event?: Event): boolean {
+  override ignoreEvent(event?: Event): boolean {
     return (
       typeof MouseEvent !== 'undefined' &&
       event instanceof MouseEvent &&
@@ -342,7 +342,7 @@ export class MermaidBlockPreviewWidget extends BlockPreviewWidget<string> {
     super();
   }
 
-  eq(other: MermaidBlockPreviewWidget): boolean {
+  override eq(other: MermaidBlockPreviewWidget): boolean {
     return other.src === this.src && other.theme === this.theme;
   }
 

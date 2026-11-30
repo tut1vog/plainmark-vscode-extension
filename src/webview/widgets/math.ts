@@ -88,7 +88,7 @@ export class MathWidget extends WidgetType {
     super();
   }
 
-  eq(other: MathWidget): boolean {
+  override eq(other: MathWidget): boolean {
     if (other.display !== this.display || other.src !== this.src) return false;
     if (other.gap_above !== this.gap_above) return false;
     const a = this.result;
@@ -101,7 +101,7 @@ export class MathWidget extends WidgetType {
 
   // Off-screen seed for CM6's height map; on-screen blocks are still measured.
   // Inline math sits on a text line — leave its height to CM6 (-1).
-  get estimatedHeight(): number {
+  override get estimatedHeight(): number {
     return this.display ? cached_block_height(math_cache_key(true, this.src)) : -1;
   }
 
@@ -150,7 +150,7 @@ export class MathWidget extends WidgetType {
   // press on the block's horizontal scrollbar (offsetY past the content box)
   // must be ignored, else dragging the scrollbar of a wide formula moves the
   // caret and reveals the raw `$$…$$` source mid-drag.
-  ignoreEvent(event?: Event): boolean {
+  override ignoreEvent(event?: Event): boolean {
     if (
       typeof MouseEvent !== 'undefined' &&
       event instanceof MouseEvent &&
@@ -222,7 +222,7 @@ export class MathBlockPreviewWidget extends BlockPreviewWidget<string> {
     super();
   }
 
-  eq(other: MathBlockPreviewWidget): boolean {
+  override eq(other: MathBlockPreviewWidget): boolean {
     return other.src === this.src;
   }
 

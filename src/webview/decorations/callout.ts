@@ -26,7 +26,7 @@ class CalloutTitleWidget extends WidgetType {
     super();
   }
 
-  eq(other: CalloutTitleWidget): boolean {
+  override eq(other: CalloutTitleWidget): boolean {
     return (
       other.info.type === this.info.type &&
       other.info.title === this.info.title &&
@@ -70,7 +70,7 @@ class CalloutTitleWidget extends WidgetType {
     return root;
   }
 
-  ignoreEvent(event: Event): boolean {
+  override ignoreEvent(event: Event): boolean {
     const target = event.target;
     return target instanceof Element && target.closest('.plainmark-callout-fold-marker') !== null;
   }

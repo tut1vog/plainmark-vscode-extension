@@ -31,7 +31,7 @@ class FootnoteRefWidget extends WidgetType {
     super();
   }
 
-  eq(other: FootnoteRefWidget): boolean {
+  override eq(other: FootnoteRefWidget): boolean {
     return (
       other.label === this.label &&
       other.defined === this.defined &&
@@ -57,7 +57,7 @@ class FootnoteRefWidget extends WidgetType {
     return sup;
   }
 
-  ignoreEvent(): boolean {
+  override ignoreEvent(): boolean {
     // Let mouse events reach .domEventHandlers (popover trigger) and the
     // editor (caret placement).
     return false;

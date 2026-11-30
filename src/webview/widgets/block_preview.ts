@@ -32,14 +32,14 @@ export abstract class BlockPreviewWidget<Good> extends WidgetType {
     return container;
   }
 
-  updateDOM(dom: HTMLElement, view: EditorView): boolean {
+  override updateDOM(dom: HTMLElement, view: EditorView): boolean {
     const state = preview_render_states.get(dom) as PreviewRenderState<Good> | undefined;
     if (!state) return false;
     this.schedule(dom, state, view);
     return true;
   }
 
-  destroy(dom: HTMLElement): void {
+  override destroy(dom: HTMLElement): void {
     const state = preview_render_states.get(dom);
     if (!state) return;
     if (state.timer != null) clearTimeout(state.timer);

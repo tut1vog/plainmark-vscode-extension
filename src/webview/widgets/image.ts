@@ -70,7 +70,7 @@ export class ImageWidget extends WidgetType {
     super();
   }
 
-  eq(other: ImageWidget): boolean {
+  override eq(other: ImageWidget): boolean {
     return (
       other.alt === this.alt &&
       other.url === this.url &&
@@ -80,7 +80,7 @@ export class ImageWidget extends WidgetType {
   }
 
   // Off-screen seed for CM6's height map; on-screen blocks are still measured.
-  get estimatedHeight(): number {
+  override get estimatedHeight(): number {
     return cached_block_height(this.resolved_src);
   }
 
@@ -96,7 +96,7 @@ export class ImageWidget extends WidgetType {
   }
 
   // WidgetType default swallows clicks; without this a click cannot place the caret inside to reveal source. Mirrors math/mermaid.
-  ignoreEvent(): boolean {
+  override ignoreEvent(): boolean {
     return false;
   }
 }
@@ -115,7 +115,7 @@ export class ImagePreviewWidget extends WidgetType {
     super();
   }
 
-  eq(other: ImagePreviewWidget): boolean {
+  override eq(other: ImagePreviewWidget): boolean {
     return (
       other.alt === this.alt &&
       other.url === this.url &&
@@ -123,7 +123,7 @@ export class ImagePreviewWidget extends WidgetType {
     );
   }
 
-  get estimatedHeight(): number {
+  override get estimatedHeight(): number {
     return cached_block_height(this.resolved_src);
   }
 
@@ -136,7 +136,7 @@ export class ImagePreviewWidget extends WidgetType {
     );
   }
 
-  ignoreEvent(): boolean {
+  override ignoreEvent(): boolean {
     return false;
   }
 }

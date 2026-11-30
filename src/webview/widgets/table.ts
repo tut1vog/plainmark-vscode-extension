@@ -595,7 +595,7 @@ export class TableWidget extends WidgetType {
     super();
   }
 
-  eq(other: TableWidget): boolean {
+  override eq(other: TableWidget): boolean {
     return (
       !this.draw_failed &&
       !other.draw_failed &&
@@ -611,7 +611,7 @@ export class TableWidget extends WidgetType {
   }
 
   // Off-screen seed for CM6's height map; on-screen tables are still measured.
-  get estimatedHeight(): number {
+  override get estimatedHeight(): number {
     const cached = cached_block_height(this.content_signature);
     return cached >= 0 ? cached : this.table.row_count * TABLE_ROW_HEIGHT_PX;
   }
@@ -667,7 +667,7 @@ export class TableWidget extends WidgetType {
     return container;
   }
 
-  updateDOM(dom: HTMLElement, view: EditorView, prev: TableWidget): boolean {
+  override updateDOM(dom: HTMLElement, view: EditorView, prev: TableWidget): boolean {
     if (!dom.classList.contains('plainmark-table-block')) return false;
     // dimension change → DOM rows/cols can't be reconciled in place; force CM6 to call toDOM.
     if (
@@ -738,7 +738,7 @@ export class TableWidget extends WidgetType {
     }
   }
 
-  destroy(dom: HTMLElement): void {
+  override destroy(dom: HTMLElement): void {
     // an eq()-true rebuild swaps the tile's widget without updateDOM, stranding `active` on the container's last-bound widget — resolve the live owner
     const live = (dom as TableContainer).__plainmark_table_widget;
     // invalidate any rAF-deferred activation so it can't mount into detached DOM
@@ -754,7 +754,7 @@ export class TableWidget extends WidgetType {
     main_view.dom.removeAttribute('data-plainmark-cell-active');
   }
 
-  ignoreEvent(): boolean {
+  override ignoreEvent(): boolean {
     return false;
   }
 
@@ -762,7 +762,7 @@ export class TableWidget extends WidgetType {
   // drawSelection renders the caret inside the cell instead of CM6's default
   // flatten-to-widget-right-bottom. See `coordsInWidget` in @codemirror/view's
   // tile.ts: a non-null return from this method overrides the flatten path.
-  coordsAt(dom: HTMLElement, pos: number, _side: number): {
+  override coordsAt(dom: HTMLElement, pos: number, _side: number): {
     top: number;
     bottom: number;
     left: number;
