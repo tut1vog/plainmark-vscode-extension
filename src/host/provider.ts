@@ -422,6 +422,7 @@ export class PlainmarkEditorProvider implements vscode.CustomTextEditorProvider 
       );
       webviewPanel.webview.options = {
         enableScripts: true,
+        enableForms: false,
         localResourceRoots: [
           dist_uri,
           ...(document_dir_uri ? [document_dir_uri] : []),

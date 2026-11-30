@@ -73,6 +73,9 @@ locks it down. Section code `W`.
 - **SHELL-W-10** — Attribute values interpolated into the scaffold (user `<link>` hrefs) MUST be escaped (`&`, `"`, `<`) before injection.
   _Example:_ a style href containing `"` is emitted as `&quot;`, not a raw quote that would break out of the attribute.
 
+- **SHELL-W-11** — The CSP MUST set `form-action 'none'` and `base-uri 'none'` (neither falls back to `default-src`), and the webview options MUST set `enableForms: false`, so markup that slipped past rendering can neither submit a form nor re-base relative URLs.
+  _Example:_ the CSP string contains `…; form-action 'none'; base-uri 'none'`; an injected `<base href="https://x/">` is ignored.
+
 ## X — extension assembly & composition precedence
 
 How the production CM6 extension list (`editor_extensions`) is composed and

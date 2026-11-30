@@ -15,7 +15,8 @@
 // per call), SHELL-W-5 (`style-src`/`img-src`/`font-src` directives), SHELL-W-8
 // (nonce-scoped bootstrap globals before the scripts load), SHELL-W-9 (cascade
 // order: `:root` defaults `<style>` → theme → user `<link>` → scripts),
-// SHELL-W-10 (user `<link>` hrefs are attribute-escaped).
+// SHELL-W-10 (user `<link>` hrefs are attribute-escaped), SHELL-W-11
+// (`form-action`/`base-uri` locked to `'none'`).
 
 import { ROOT_DEFAULTS_CSS } from '../theme/root_defaults.js';
 import type { ResolvedTableKeybindings } from '../common/table_keybindings.js';
@@ -73,6 +74,8 @@ export function build_webview_html(input: WebviewHtmlInput): string {
     `img-src ${cspSource} https:`,
     `font-src ${cspSource}`,
     `script-src 'nonce-${nonce}'`,
+    `form-action 'none'`,
+    `base-uri 'none'`,
   ].join('; ');
   // Theme block sits between root defaults and user links — cascade contract: root defaults → active theme → user styles.
   const theme_style = themeCss ? `<style nonce="${nonce}">${themeCss}</style>` : '';

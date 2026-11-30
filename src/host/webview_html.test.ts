@@ -54,7 +54,7 @@ function tags(out: string, name: 'script' | 'style' | 'link'): string[] {
   return out.match(new RegExp(`<${name}\\b[^>]*>`, 'g')) ?? [];
 }
 
-describe('build_webview_html CSP SHELL-W-2 SHELL-W-3 SHELL-W-5', () => {
+describe('build_webview_html CSP SHELL-W-2 SHELL-W-3 SHELL-W-5 SHELL-W-11', () => {
   it('SHELL-W-2: default-src is exactly \'none\'', () => {
     expect(csp_directives(html())['default-src']).toEqual(["'none'"]);
   });
@@ -89,6 +89,24 @@ describe('build_webview_html CSP SHELL-W-2 SHELL-W-3 SHELL-W-5', () => {
     expect(d['font-src']).toEqual([CSP]);
     expect(d['font-src']).not.toContain('https:');
     expect(d['font-src']).not.toContain('data:');
+  });
+
+  it("SHELL-W-11: form-action and base-uri are exactly 'none'", () => {
+    const d = csp_directives(html());
+    expect(d['form-action']).toEqual(["'none'"]);
+    expect(d['base-uri']).toEqual(["'none'"]);
+  });
+
+  it('pins the full directive set — adding or dropping a directive must update the spec', () => {
+    expect(Object.keys(csp_directives(html()))).toEqual([
+      'default-src',
+      'style-src',
+      'img-src',
+      'font-src',
+      'script-src',
+      'form-action',
+      'base-uri',
+    ]);
   });
 
   it('SHELL-W-2: no directive is a bare wildcard and unsafe-eval never appears', () => {
