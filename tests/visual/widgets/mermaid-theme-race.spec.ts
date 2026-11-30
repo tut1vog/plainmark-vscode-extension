@@ -14,7 +14,7 @@ interface MermaidGlobal {
   };
 }
 
-describe('mermaid theme switch during a queued render', () => {
+describe('mermaid theme switch during a queued render MMD-E-6', () => {
   let container: HTMLElement;
   let view: EditorView | undefined;
   let configured_dark = false;
