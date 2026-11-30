@@ -254,7 +254,7 @@ export const math_cache_field = StateField.define<Map<string, MathResult>>({
       }
     }
     if (!next) return cache;
-    evict_unreferenced(next, MATH_CACHE_CAP, tr.newDoc, (key) => key.slice(key.indexOf(':') + 1));
+    evict_unreferenced(cache, next, MATH_CACHE_CAP, tr.newDoc, (key) => key.slice(key.indexOf(':') + 1));
     return next;
   },
 });

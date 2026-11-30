@@ -205,7 +205,7 @@ export const mermaid_cache_field = StateField.define<Map<string, MermaidResult>>
     }
     if (!next) return cache;
     const prefix = mermaid_cache_key(theme, '');
-    evict_unreferenced(next, MERMAID_CACHE_CAP, tr.newDoc, (key) =>
+    evict_unreferenced(cache, next, MERMAID_CACHE_CAP, tr.newDoc, (key) =>
       key.startsWith(prefix) ? key.slice(prefix.length) : null,
     );
     return next;
