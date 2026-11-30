@@ -13,7 +13,6 @@ import {
   type PasteImageDetail,
 } from './image_paste.js';
 import { PASTE_REQUEST_EVENT, create_clipboard_paste_controller } from './clipboard.js';
-import type { HostPasteImageReplyMessage } from '../sync/protocol.js';
 import { insert_footnote } from './decorations/footnote_insert.js';
 import { editor_extensions } from './editor_extensions.js';
 import { normalize_list_indent } from './normalize_list_indent.js';
@@ -124,97 +123,88 @@ document.addEventListener('plainmark-table-edit-error', (event) => {
 });
 
 window.addEventListener('message', (event: MessageEvent) => {
-  const msg = event.data as Partial<HostToWebviewMessage> | null | undefined;
+  const msg = event.data as HostToWebviewMessage | null | undefined;
   if (!msg || typeof msg !== 'object') return;
-  if (msg.type === 'sync') {
-    const sync = msg as Extract<HostToWebviewMessage, { type: 'sync' }>;
-    const base_effect = set_image_base_effect.of(sync.document_dir_webview_uri ?? null);
-    log.debug('received sync', { len: sync.text.length, version: sync.version });
-    let selection_anchor: number | undefined;
-    const effects: StateEffect<unknown>[] = [base_effect];
-    if (sync.initial_cursor) {
-      // The anchor addresses the post-sync doc, which the view does not hold yet.
-      selection_anchor = position_to_offset(
-        Text.of(sync.text.split('\n')),
-        sync.initial_cursor.line,
-        sync.initial_cursor.character,
-      );
-      effects.push(EditorView.scrollIntoView(selection_anchor, { y: 'center' }));
-    }
-    dispatch_host_sync_to_view(view, sync.text, effects, selection_anchor, () => {
-      // Composition-deferred syncs can settle out of order — never regress.
-      if (sync.version > last_applied_sync_version) {
-        last_applied_sync_version = sync.version;
+  switch (msg.type) {
+    case 'sync': {
+      const sync = msg;
+      const base_effect = set_image_base_effect.of(sync.document_dir_webview_uri ?? null);
+      log.debug('received sync', { len: sync.text.length, version: sync.version });
+      let selection_anchor: number | undefined;
+      const effects: StateEffect<unknown>[] = [base_effect];
+      if (sync.initial_cursor) {
+        // The anchor addresses the post-sync doc, which the view does not hold yet.
+        selection_anchor = position_to_offset(
+          Text.of(sync.text.split('\n')),
+          sync.initial_cursor.line,
+          sync.initial_cursor.character,
+        );
+        effects.push(EditorView.scrollIntoView(selection_anchor, { y: 'center' }));
       }
-    });
-    // VS Code focuses the webview iframe but not the inner CM6
-    // contenteditable on a text editor → Plainmark toggle, so the caret CM6
-    // tracks in state stays invisible (no .cm-cursor render without focus).
-    // Focus on initial_cursor so the user lands in an editable state mirroring
-    // the text editor side of the toggle.
-    if (sync.initial_cursor) {
+      dispatch_host_sync_to_view(view, sync.text, effects, selection_anchor, () => {
+        // Composition-deferred syncs can settle out of order — never regress.
+        if (sync.version > last_applied_sync_version) {
+          last_applied_sync_version = sync.version;
+        }
+      });
+      // VS Code focuses the webview iframe but not the inner CM6
+      // contenteditable on a text editor → Plainmark toggle, so the caret CM6
+      // tracks in state stays invisible (no .cm-cursor render without focus).
+      // Focus on initial_cursor so the user lands in an editable state mirroring
+      // the text editor side of the toggle.
+      if (sync.initial_cursor) {
+        view.focus();
+      }
+      return;
+    }
+    case 'insert_table':
+      insert_table_at_caret(view);
+      return;
+    case 'insert_footnote':
+      insert_footnote(view);
+      return;
+    case 'normalize_list_indent':
+      normalize_list_indent(view);
+      return;
+    case 'expand_paragraph_seams':
+      expand_paragraph_seams(view);
+      return;
+    case 'compact_paragraph_seams':
+      compact_paragraph_seams(view);
+      return;
+    case 'prettify_seams':
+      prettify_seams(view, msg.seams);
+      return;
+    case 'focus_editor':
+      // Tab reactivation lands focus on the iframe, not CM6 — refocus so the retained caret renders again (same reason as the initial_cursor focus above).
       view.focus();
+      return;
+    case 'paste_image_reply':
+      image_paste_controller.deliver_reply(msg);
+      return;
+    case 'clipboard_text':
+      clipboard_paste_controller.deliver(msg.text);
+      return;
+    case 'scroll_to_heading':
+      scroll_caret_to(view, msg.line, msg.character);
+      return;
+    case 'style_reload': {
+      // Cache-bust on the `?v=` query — preserves CM6 cursor/selection state
+      // (no full webview reload). THEME-R-9.
+      const href = msg.href;
+      const link = document.querySelector<HTMLLinkElement>(
+        `link[data-plainmark-style="${CSS.escape(href)}"]`,
+      );
+      if (link) {
+        link.href = `${href}?v=${Date.now()}`;
+      }
+      return;
     }
-    return;
-  }
-  if (msg.type === 'insert_table') {
-    insert_table_at_caret(view);
-    return;
-  }
-  if (msg.type === 'insert_footnote') {
-    insert_footnote(view);
-    return;
-  }
-  if (msg.type === 'normalize_list_indent') {
-    normalize_list_indent(view);
-    return;
-  }
-  if (msg.type === 'expand_paragraph_seams') {
-    expand_paragraph_seams(view);
-    return;
-  }
-  if (msg.type === 'compact_paragraph_seams') {
-    compact_paragraph_seams(view);
-    return;
-  }
-  if (msg.type === 'prettify_seams') {
-    prettify_seams(view, msg.seams);
-    return;
-  }
-  if (msg.type === 'focus_editor') {
-    // Tab reactivation lands focus on the iframe, not CM6 — refocus so the retained caret renders again (same reason as the initial_cursor focus above).
-    view.focus();
-    return;
-  }
-  if (msg.type === 'paste_image_reply') {
-    image_paste_controller.deliver_reply(msg as HostPasteImageReplyMessage);
-    return;
-  }
-  if (msg.type === 'clipboard_text') {
-    clipboard_paste_controller.deliver(
-      (msg as Extract<HostToWebviewMessage, { type: 'clipboard_text' }>).text,
-    );
-    return;
-  }
-  if (msg.type === 'scroll_to_heading') {
-    const { line, character } = msg as Extract<
-      HostToWebviewMessage,
-      { type: 'scroll_to_heading' }
-    >;
-    scroll_caret_to(view, line, character);
-    return;
-  }
-  if (msg.type === 'style_reload') {
-    // Cache-bust on the `?v=` query — preserves CM6 cursor/selection state
-    // (no full webview reload). THEME-R-9.
-    const href = (msg as Extract<HostToWebviewMessage, { type: 'style_reload' }>).href;
-    const link = document.querySelector<HTMLLinkElement>(
-      `link[data-plainmark-style="${CSS.escape(href)}"]`,
-    );
-    if (link) {
-      link.href = `${href}?v=${Date.now()}`;
+    default: {
+      // A new protocol variant without a case here fails to compile.
+      const unhandled: never = msg;
+      log.debug('unknown host message dropped', { type: (unhandled as { type: string }).type });
     }
-    return;
   }
 });
 

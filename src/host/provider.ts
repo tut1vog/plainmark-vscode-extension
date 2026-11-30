@@ -562,28 +562,47 @@ export class PlainmarkEditorProvider implements vscode.CustomTextEditorProvider 
       if (message?.type !== 'update') {
         sync_log.debug('onDidReceiveMessage', { type: message?.type ?? '<non-string>' });
       }
-      if (try_handle_link_click(message, document.uri)) return Promise.resolve();
-      if (try_handle_style_load_error(message)) return Promise.resolve();
-      if (try_handle_table_edit_error(message)) return Promise.resolve();
-      if (message?.type === 'paste_image') {
-        void handle_paste_image(message, document, webviewPanel.webview);
-        return Promise.resolve();
+      if (!message) return Promise.resolve();
+      switch (message.type) {
+        case 'link_click':
+          try_handle_link_click(message, document.uri);
+          return Promise.resolve();
+        case 'style_load_error':
+          try_handle_style_load_error(message);
+          return Promise.resolve();
+        case 'table_edit_error':
+          try_handle_table_edit_error(message);
+          return Promise.resolve();
+        case 'paste_image':
+          void handle_paste_image(message, document, webviewPanel.webview);
+          return Promise.resolve();
+        case 'read_clipboard': {
+          const deliver = (text: string): void =>
+            void webviewPanel.webview.postMessage({
+              type: 'clipboard_text',
+              text,
+            } satisfies HostToWebviewMessage);
+          // A denied read (vscode.dev without clipboard permission) must still
+          // reply, or the webview's pending paste never clears.
+          void vscode.env.clipboard.readText().then(deliver, (err: unknown) => {
+            widget_log.warn('clipboard read failed', { detail: String(err) });
+            deliver('');
+          });
+          return Promise.resolve();
+        }
+        case 'ready':
+        case 'update':
+        case 'cursor_changed':
+          return loop.handle_webview_message(raw);
+        default: {
+          // A new protocol variant without a case here fails to compile.
+          const unhandled: never = message;
+          sync_log.debug('unknown webview message dropped', {
+            type: (unhandled as { type: string }).type,
+          });
+          return Promise.resolve();
+        }
       }
-      if (message?.type === 'read_clipboard') {
-        const deliver = (text: string): void =>
-          void webviewPanel.webview.postMessage({
-            type: 'clipboard_text',
-            text,
-          } satisfies HostToWebviewMessage);
-        // A denied read (vscode.dev without clipboard permission) must still
-        // reply, or the webview's pending paste never clears.
-        void vscode.env.clipboard.readText().then(deliver, (err: unknown) => {
-          widget_log.warn('clipboard read failed', { detail: String(err) });
-          deliver('');
-        });
-        return Promise.resolve();
-      }
-      return loop.handle_webview_message(raw);
     };
     const sub_msg = webviewPanel.webview.onDidReceiveMessage(
       (raw) => void dispatch_webview_message(raw),
