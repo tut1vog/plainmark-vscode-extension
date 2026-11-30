@@ -62,6 +62,28 @@ describe('math_cache_key MATH-R-6', () => {
   });
 });
 
+describe('math_cache_field bound MATH-R-6', () => {
+  const typeset = (state: EditorState, display: boolean, src: string): EditorState =>
+    state.update({
+      effects: set_typeset_effect.of({ display, src, result: { ok: true, html: `<mjx>${src}</mjx>` } }),
+    }).state;
+
+  it('evicts the oldest unreferenced results past the cap, never a source still in the document', () => {
+    const doc = 'Inline $a+b$ here.\n\n> $$\n> x^2\n> + y\n> $$\n';
+    let state = make_state(doc, 0);
+    state = typeset(state, false, 'a+b');
+    state = typeset(state, true, 'x^2\n+ y');
+    state = typeset(state, false, 'gone-0');
+    for (let i = 1; i <= 1100; i++) state = typeset(state, false, `gone-${i}`);
+    const cache = state.field(math_cache_field);
+    expect(cache.size).toBe(1000);
+    expect(cache.has(math_cache_key(false, 'a+b'))).toBe(true);
+    expect(cache.has(math_cache_key(true, 'x^2\n+ y'))).toBe(true);
+    expect(cache.has(math_cache_key(false, 'gone-0'))).toBe(false);
+    expect(cache.has(math_cache_key(false, 'gone-1100'))).toBe(true);
+  });
+});
+
 describe('MathWidget.ignoreEvent MATH-I-4', () => {
   it('returns false so CM6 places the caret on click (enables click-to-edit reveal)', () => {
     expect(new MathWidget(true, 'a', null).ignoreEvent()).toBe(false);

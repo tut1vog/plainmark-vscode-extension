@@ -29,6 +29,7 @@ import { frozen_reveal_selection_field, reveal_gate_changed } from '../decoratio
 import { BlockPreviewWidget, type PreviewRenderState, show_preview_error } from './block_preview.js';
 import { should_reveal_for_selection } from '../decorations/selection_reveal.js';
 import { load_mathjax, mathjax_loadable } from './mathjax_loader.js';
+import { evict_unreferenced } from './result_cache.js';
 import { cached_block_height, remember_block_height } from './widget_height_cache.js';
 import { create_logger } from '../../log.js';
 
@@ -238,6 +239,8 @@ interface TypesetPayload {
 
 export const set_typeset_effect = StateEffect.define<TypesetPayload>();
 
+const MATH_CACHE_CAP = 1000;
+
 export const math_cache_field = StateField.define<Map<string, MathResult>>({
   create: () => new Map(),
   update: (cache, tr) => {
@@ -245,10 +248,14 @@ export const math_cache_field = StateField.define<Map<string, MathResult>>({
     for (const e of tr.effects) {
       if (e.is(set_typeset_effect)) {
         if (!next) next = new Map(cache);
-        next.set(math_cache_key(e.value.display, e.value.src), e.value.result);
+        const key = math_cache_key(e.value.display, e.value.src);
+        next.delete(key);
+        next.set(key, e.value.result);
       }
     }
-    return next ?? cache;
+    if (!next) return cache;
+    evict_unreferenced(next, MATH_CACHE_CAP, tr.newDoc, (key) => key.slice(key.indexOf(':') + 1));
+    return next;
   },
 });
 

@@ -268,6 +268,27 @@ describe('mermaid_cache_field MMD-R-6', () => {
   });
 });
 
+describe('mermaid_cache_field bound MMD-R-6', () => {
+  it('evicts the oldest unreferenced renders past the cap, never a current-theme diagram in the document', () => {
+    const nested = '1. d:\n   ```mermaid\n   graph TD\n     A --> B\n   ```\nz';
+    let state = make_state(nested);
+    const theme = state.field(mermaid_theme_field);
+    const land = (t: string, src: string): void => {
+      state = state.update({
+        effects: set_mermaid_result.of({ theme: t, src, result: { ok: true, svg: '<svg/>' } }),
+      }).state;
+    };
+    land(theme, 'graph TD\n  A --> B');
+    land('other-theme', 'graph TD\n  A --> B');
+    for (let i = 0; i < 60; i++) land(theme, `gone-${i}`);
+    const cache = state.field(mermaid_cache_field);
+    expect(cache.size).toBe(50);
+    expect(cache.has(mermaid_cache_key(theme, 'graph TD\n  A --> B'))).toBe(true);
+    expect(cache.has(mermaid_cache_key('other-theme', 'graph TD\n  A --> B'))).toBe(false);
+    expect(cache.has(mermaid_cache_key(theme, 'gone-59'))).toBe(true);
+  });
+});
+
 describe('MMD-R-2 MMD-E-12: list-nested indented diagram', () => {
   // '1. d:'=0..5, '   ```mermaid'=6..19, '   graph TD'=20..31,
   // '     A --> B'=32..44, '   ```'=45..51, 'z'=52

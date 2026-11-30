@@ -17,6 +17,7 @@ import {
   type ViewUpdate,
   WidgetType,
 } from '@codemirror/view';
+import { evict_unreferenced } from './result_cache.js';
 import { cached_block_height, remember_block_height } from './widget_height_cache.js';
 import { MERMAID_SECURE_KEYS } from './mermaid_secure.js';
 import { create_lazy_bundle } from './lazy_bundle.js';
@@ -184,17 +185,28 @@ export const set_mermaid_result = StateEffect.define<{
 
 export const set_mermaid_theme = StateEffect.define<string>();
 
+const MERMAID_CACHE_CAP = 50;
+
 export const mermaid_cache_field = StateField.define<Map<string, MermaidResult>>({
   create: () => new Map(),
   update: (cache, tr) => {
     let next: Map<string, MermaidResult> | null = null;
+    let theme = tr.startState.field(mermaid_theme_field, false) ?? current_theme_name();
     for (const e of tr.effects) {
+      if (e.is(set_mermaid_theme)) theme = e.value;
       if (e.is(set_mermaid_result)) {
         if (!next) next = new Map(cache);
-        next.set(mermaid_cache_key(e.value.theme, e.value.src), e.value.result);
+        const key = mermaid_cache_key(e.value.theme, e.value.src);
+        next.delete(key);
+        next.set(key, e.value.result);
       }
     }
-    return next ?? cache;
+    if (!next) return cache;
+    const prefix = mermaid_cache_key(theme, '');
+    evict_unreferenced(next, MERMAID_CACHE_CAP, tr.newDoc, (key) =>
+      key.startsWith(prefix) ? key.slice(prefix.length) : null,
+    );
+    return next;
   },
 });
 
