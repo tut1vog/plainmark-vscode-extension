@@ -29,6 +29,14 @@ export default tseslint.config(
             })),
         },
       ],
+      // Node globals type-check through @types/node but are undefined on the Web host.
+      'no-restricted-globals': [
+        'error',
+        ...['Buffer', 'process', 'global', 'require', '__dirname', '__filename', 'setImmediate'].map((name) => ({
+          name,
+          message: 'INV-HOST-1: Node globals are undefined on the Web host.',
+        })),
+      ],
     },
   },
   {
