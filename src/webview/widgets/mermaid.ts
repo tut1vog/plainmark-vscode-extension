@@ -151,13 +151,15 @@ function configure_mermaid_theme(mermaid: MermaidApi, is_dark: boolean): void {
 // mermaid.initialize() is a global singleton shared by the render plugin and
 // every block preview — one shared tracker, or one actor's switch lets the
 // other skip reconfiguration and cache a wrong-palette SVG under the correct
-// theme key (mermaid_cache_field only ever adds entries).
+// theme key.
 let configured_theme: string | null = null;
+let theme_generation = 0;
 
 function ensure_mermaid_theme(mermaid: MermaidApi, theme: string): void {
   if (configured_theme === theme) return;
   configure_mermaid_theme(mermaid, theme_is_dark(theme));
   configured_theme = theme;
+  theme_generation++;
 }
 
 const XLINK_NS = 'http://www.w3.org/1999/xlink';
@@ -583,6 +585,7 @@ const mermaid_render_plugin = ViewPlugin.fromClass(
     // `retry` re-renders diagrams whose cached result is a load-failure error, so a later successful load replaces it.
     private render_pending(theme: string, mermaid: MermaidApi, retry: string[] = []): void {
       const pending = pending_from_field(this.view.state);
+      const generation = theme_generation;
       for (const src of new Set([...pending, ...retry])) {
         const key = mermaid_cache_key(theme, src);
         if (this.in_flight.has(key)) continue;
@@ -592,6 +595,11 @@ const mermaid_render_plugin = ViewPlugin.fromClass(
           .render(`plainmark-mermaid-${render_seq++}`, src)
           .then((out) => {
             this.in_flight.delete(key);
+            // A theme switch while this render sat in mermaid's queue repainted it in the new palette.
+            if (generation !== theme_generation) {
+              this.schedule(this.view.state);
+              return;
+            }
             this.view.dispatch({
               effects: set_mermaid_result.of({
                 theme,

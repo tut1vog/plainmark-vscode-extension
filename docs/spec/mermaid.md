@@ -102,7 +102,7 @@ Example notation: `|` = caret, `→` = action/result, `\n` = newline (see README
 - **MMD-E-5** — Two `MermaidWidget`s MUST compare equal (`eq`) iff their `src`, `theme`, and `result` all match (null↔null placeholders equal; ok↔ok by svg; error↔error by message), letting CodeMirror reuse the DOM and avoid re-render.
   _Example:_ same `(src, theme)` and same resolved svg → `eq()` true → no re-render; a theme change or a new svg → `eq()` false → rebuild.
 
-- **MMD-E-6** — Each diagram source MUST be cached separately per theme: a result stored under one theme's key MUST NOT satisfy a widget rendered under another theme (`mermaid_cache_key(theme, src) = theme + ':' + src`). The theme key MUST name the color mode (`light`/`dark`) AND the resolved palette baked into the SVG (background, foreground, node fill, node border), so two themes of the same mode with different colors never share a render.
+- **MMD-E-6** — Each diagram source MUST be cached separately per theme: a result stored under one theme's key MUST NOT satisfy a widget rendered under another theme (`mermaid_cache_key(theme, src) = theme + ':' + src`). The theme key MUST name the color mode (`light`/`dark`) AND the resolved palette baked into the SVG (background, foreground, node fill, node border), so two themes of the same mode with different colors never share a render. Mermaid's configuration is global, so a render that settles after Mermaid was re-`initialize`d for another theme MUST be discarded rather than stored under the theme it was queued for.
   _Example:_ a `light:graph TD` cache entry leaves a `dark`-theme widget for the same source still pending until its own render lands.
 
 - **MMD-E-7** — Multiple mermaid blocks in one document MUST each emit their own widget.

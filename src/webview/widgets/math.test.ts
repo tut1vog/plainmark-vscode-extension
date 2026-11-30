@@ -65,7 +65,11 @@ describe('math_cache_key MATH-R-6', () => {
 describe('math_cache_field bound MATH-R-6', () => {
   const typeset = (state: EditorState, display: boolean, src: string): EditorState =>
     state.update({
-      effects: set_typeset_effect.of({ display, src, result: { ok: true, html: `<mjx>${src}</mjx>` } }),
+      effects: set_typeset_effect.of({
+        display,
+        src,
+        result: { ok: true, html: `<mjx>${src}</mjx>` },
+      }),
     }).state;
 
   it('evicts the oldest unreferenced results past the cap, never a source still in the document', () => {
