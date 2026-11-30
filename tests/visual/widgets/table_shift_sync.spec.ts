@@ -49,6 +49,44 @@ describe('table widget under edits that only shift it', () => {
     expect(td.textContent).toBe('2');
   });
 
+  it('TBL-R-21: an edit inside one cell re-emits only that cell', async () => {
+    const doc = INTRO + '| a | b |\n|---|---|\n| 1 | ![pic](p.png) |\n';
+    view = mount_editor(container, doc);
+    await next_frame();
+    const img = get_cell(container, 1, 1).querySelector('img');
+    expect(img).not.toBeNull();
+    const header = get_cell(container, 0, 0).firstChild;
+
+    const cell_pos = doc.indexOf('| 1 |') + 2;
+    view.dispatch({ changes: { from: cell_pos, to: cell_pos + 1, insert: '9' } });
+    await next_frame();
+    await next_frame();
+
+    expect(get_cell(container, 1, 0).textContent).toBe('9');
+    expect(get_cell(container, 1, 1).querySelector('img')).toBe(img);
+    expect(get_cell(container, 0, 0).firstChild).toBe(header);
+  });
+
+  it('TBL-R-21: typing that widens a column in the active cell keeps other cells in place', async () => {
+    view = mount_editor(container, INTRO + '| a | b |\n|---|---|\n| 1 | ![pic](p.png) |\n');
+    await next_frame();
+    const img = get_cell(container, 1, 1).querySelector('img');
+    expect(img).not.toBeNull();
+    press(get_cell(container, 1, 0));
+    await next_frame();
+    await next_frame();
+    const root = container.querySelector('.plainmark-table-cell-edit .cm-editor') as HTMLElement;
+    const sub = EditorView.findFromDOM(root);
+    if (!sub) throw new Error('no active subview');
+
+    sub.dispatch({ changes: { from: 1, insert: 'widened' }, userEvent: 'input.type' });
+    await next_frame();
+    await next_frame();
+
+    expect(view.state.doc.toString()).toContain('| 1widened |');
+    expect(get_cell(container, 1, 1).querySelector('img')).toBe(img);
+  });
+
   it('TBL-I-40: a host sync that rewrites the active cell does not steal focus', async () => {
     view = mount_editor(container, INTRO + TABLE);
     await next_frame();

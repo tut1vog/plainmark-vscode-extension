@@ -488,6 +488,25 @@ function set_container_widget(container: HTMLElement, widget: TableWidget): void
   (container as TableContainer).__plainmark_table_widget = widget;
 }
 
+// What each rendered <td> currently shows, so updateDOM re-emits only cells whose source changed (keeps their images alive).
+const rendered_cell_keys = new WeakMap<HTMLElement, string>();
+
+function cell_key(row_index: number, col_index: number): string {
+  return `${row_index},${col_index}`;
+}
+
+function index_cells<T extends { row_index: number; col_index: number }>(
+  cells: T[],
+): Map<string, T> {
+  const index = new Map<string, T>();
+  for (const c of cells) index.set(cell_key(c.row_index, c.col_index), c);
+  return index;
+}
+
+function index_extraction(extraction: TableExtraction | null): Map<string, TableCellNode> | null {
+  return extraction ? index_cells([...extraction.header_cells, ...extraction.body_cells]) : null;
+}
+
 function widget_from_td(td: HTMLElement): TableWidget | null {
   const container = td.closest('.plainmark-table-block') as TableContainer | null;
   return container?.__plainmark_table_widget ?? null;
@@ -621,6 +640,7 @@ export class TableWidget extends WidgetType {
 
       const extraction = locate_table_extraction(view.state, this.table.from);
       this.draw_failed = !extraction;
+      const fresh_index = index_extraction(extraction);
       for (const cell of this.table.cells) {
         const td = document.createElement(tag(cell.row_index)) as HTMLTableCellElement;
         td.dataset.rowIndex = String(cell.row_index);
@@ -628,7 +648,7 @@ export class TableWidget extends WidgetType {
         if (cell.cell_from === cell.cell_to) td.dataset.placeholder = 'underfill';
         const align = this.table.alignment[cell.col_index];
         if (align) td.style.textAlign = align;
-        this.render_cell_contents(td, view, cell, extraction);
+        this.render_cell_contents(td, view, cell, fresh_index);
         this.bind_cell_focus(td, view, cell);
         this.bind_cell_contextmenu(td, view, cell);
         rows[cell.row_index].appendChild(td);
@@ -692,20 +712,20 @@ export class TableWidget extends WidgetType {
     try {
       const extraction = locate_table_extraction(view.state, this.table.from);
       this.draw_failed = !extraction;
+      const fresh_index = index_extraction(extraction);
+      const cell_index = index_cells(this.table.cells);
       const tds = dom.querySelectorAll<HTMLTableCellElement>('th, td');
       for (const td of Array.from(tds)) {
         const r = Number(td.dataset.rowIndex ?? '-1');
         const c = Number(td.dataset.colIndex ?? '-1');
-        const cell = this.table.cells.find(
-          (cc) => cc.row_index === r && cc.col_index === c,
-        );
+        const cell = cell_index.get(cell_key(r, c));
         if (!cell) continue;
         if (cell.cell_from === cell.cell_to) td.dataset.placeholder = 'underfill';
         else delete td.dataset.placeholder;
         if (this.active && this.active.row_index === r && this.active.col_index === c) continue;
         const align = this.table.alignment[cell.col_index];
         td.style.textAlign = align ?? '';
-        this.render_cell_contents(td, view, cell, extraction);
+        this.render_cell_contents(td, view, cell, fresh_index);
       }
       return true;
     } catch (reason) {
@@ -764,20 +784,24 @@ export class TableWidget extends WidgetType {
     td: HTMLTableCellElement,
     view: EditorView,
     cell: TableCellInfo,
-    precomputed?: TableExtraction | null,
+    precomputed?: Map<string, TableCellNode> | null,
   ): void {
     try {
-      // Freshly-located, never this.table.cells (stale ranges slice in neighbours' content); loop callers pass one shared extraction so the doc tree-walk runs once, not per cell.
-      const extraction =
+      // Freshly-located, never this.table.cells (stale ranges slice in neighbours' content); loop callers pass one shared index so the doc tree-walk runs once, not per cell.
+      const fresh_index =
         precomputed !== undefined
           ? precomputed
-          : locate_table_extraction(view.state, this.table.from);
-      const fresh = extraction
-        ? [...extraction.header_cells, ...extraction.body_cells].find(
-            (c) => c.row_index === cell.row_index && c.col_index === cell.col_index,
-          )
-        : undefined;
+          : index_extraction(locate_table_extraction(view.state, this.table.from));
+      const fresh = fresh_index?.get(cell_key(cell.row_index, cell.col_index));
       if (fresh) {
+        const key = [
+          view.state.doc.sliceString(fresh.range_from, fresh.range_to).trim(),
+          fresh.cell_node ? fresh.cell_node.name : '',
+          this.math_fingerprint,
+          this.image_base ?? '',
+        ].join('\x00');
+        if (rendered_cell_keys.get(td) === key) return;
+        rendered_cell_keys.delete(td);
         while (td.firstChild) td.removeChild(td.firstChild);
         if (fresh.cell_node && fresh.cell_node.name === 'TableCell') {
           const fragment = emit_table_cell(
@@ -788,6 +812,7 @@ export class TableWidget extends WidgetType {
           );
           td.appendChild(fragment);
         }
+        rendered_cell_keys.set(td, key);
       }
       // Empty cells render as zero-height boxes without a line-box anchor; a
       // zero-width space gives the cell one line-height worth of content \u2014
@@ -905,6 +930,7 @@ export class TableWidget extends WidgetType {
       });
 
       pin_column_widths(td.closest('table'));
+      rendered_cell_keys.delete(td);
       while (td.firstChild) td.removeChild(td.firstChild);
       td.appendChild(subview_container);
       sub.focus();
@@ -1190,6 +1216,7 @@ export class TableWidget extends WidgetType {
     // a deferred blur teardown can land after another table's cell has claimed the per-view state
     const owns_view_state = get_active_cell_snapshot(view)?.sub_view === sub;
     if (owns_view_state) set_active_cell_snapshot(view, null);
+    rendered_cell_keys.delete(td);
     while (td.firstChild) td.removeChild(td.firstChild);
     const cell = this.table.cells.find(
       (cc) => cc.row_index === row_index && cc.col_index === col_index,
