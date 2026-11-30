@@ -253,3 +253,30 @@ describe('inline keybindings JSON is </script>-neutralized SHELL-W-10', () => {
     expect(out).toContain('"insert_row_above":"a\\"b&c"');
   });
 });
+
+describe('every inline bootstrap global is <-escaped SHELL-W-12', () => {
+  const PAYLOAD = '</script><script>alert(1)</script><!--';
+  const cases = [
+    ['__mathjax_font_url', { fontsBase: PAYLOAD }],
+    ['__plainmark_mathjax', { mathjaxUri: PAYLOAD }],
+    ['__plainmark_mermaid', { mermaidUri: PAYLOAD }],
+    ['__plainmark_theme', { themeId: PAYLOAD }],
+    ['__plainmark_table_keybindings', { keybindings: { insert_row_above: PAYLOAD } }],
+  ] as const;
+
+  it.each(cases)(
+    'SHELL-W-12: a string containing </script> in %s cannot break out',
+    (global, input) => {
+      const out = html(input);
+      expect(out).not.toContain('<script>alert(1)');
+      expect(out).not.toContain('<!--');
+      expect(tags(out, 'script')).toHaveLength(8);
+      expect(out.match(/<\/script>/g)).toHaveLength(8);
+      const line = out.split('\n').find((l) => l.includes(`window.${global} = `)) ?? '';
+      const json = /= (.*);<\/script>$/.exec(line)?.[1] ?? '';
+      expect(json).not.toContain('<');
+      // Decodes back to the original value at runtime.
+      expect(JSON.stringify(JSON.parse(json))).toContain(JSON.stringify(PAYLOAD));
+    },
+  );
+});

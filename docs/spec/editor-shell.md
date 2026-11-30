@@ -76,6 +76,9 @@ locks it down. Section code `W`.
 - **SHELL-W-11** — The CSP MUST set `form-action 'none'` and `base-uri 'none'` (neither falls back to `default-src`), and the webview options MUST set `enableForms: false`, so markup that slipped past rendering can neither submit a form nor re-base relative URLs.
   _Example:_ the CSP string contains `…; form-action 'none'; base-uri 'none'`; an injected `<base href="https://x/">` is ignored.
 
+- **SHELL-W-12** — Every value serialized into an inline bootstrap `<script>` global (`window.__mathjax_font_url`, `window.__plainmark_*`) MUST be JSON-encoded with every `<` escaped as `\u003c`, so no value — string setting, URI, or nested object field — can close the script element or open an HTML comment.
+  _Example:_ a value `</script><script>alert(1)` is emitted as `"\u003c/script>\u003cscript>alert(1)"` and decodes to the original string at runtime.
+
 ## X — extension assembly & composition precedence
 
 How the production CM6 extension list (`editor_extensions`) is composed and

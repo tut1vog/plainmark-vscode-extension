@@ -3,7 +3,7 @@
 // full_replace.ts / styles_resolve.ts / outline_model.ts — so vitest can
 // exercise the security-critical string construction (CSP directives, the
 // per-render nonce, user-input escaping, and `</script>` neutralization of the
-// inline keybindings JSON) without a live `vscode.Webview`. The vscode-dependent
+// inline bootstrap globals) without a live `vscode.Webview`. The vscode-dependent
 // values (`webview.asWebviewUri`, `webview.cspSource`, the `plainmark.theme`
 // config) are gathered in provider.ts and passed in as plain strings, so this
 // function's output is byte-identical to the previous inline template for
@@ -16,7 +16,8 @@
 // (nonce-scoped bootstrap globals before the scripts load), SHELL-W-9 (cascade
 // order: `:root` defaults `<style>` → theme → user `<link>` → scripts),
 // SHELL-W-10 (user `<link>` hrefs are attribute-escaped), SHELL-W-11
-// (`form-action`/`base-uri` locked to `'none'`).
+// (`form-action`/`base-uri` locked to `'none'`), SHELL-W-12 (every inline
+// bootstrap value is `<`-escaped).
 
 import { ROOT_DEFAULTS_CSS } from '../theme/root_defaults.js';
 import type { ResolvedTableKeybindings } from '../common/table_keybindings.js';
@@ -100,19 +101,21 @@ export function build_webview_html(input: WebviewHtmlInput): string {
 </head>
 <body>
   <div id="editor"></div>
-  <script nonce="${nonce}">window.__mathjax_font_url = ${JSON.stringify(fontsBase)};</script>
-  <script nonce="${nonce}">window.__plainmark_mathjax = ${JSON.stringify({ url: mathjaxUri, nonce })};</script>
-  <script nonce="${nonce}">window.__plainmark_mermaid = ${JSON.stringify({ url: mermaidUri, nonce })};</script>
-  <script nonce="${nonce}">window.__plainmark_theme = ${JSON.stringify(themeId)};</script>
-  <script nonce="${nonce}">window.__plainmark_table_keybindings = ${
-    // user-settable strings can contain "</script>", which would terminate the inline script
-    JSON.stringify(keybindings).replace(/</g, '\\u003c')
-  };</script>
-  <script nonce="${nonce}">window.__plainmark_paste_table_conversion = ${JSON.stringify(pasteTableConversion)};</script>
-  <script nonce="${nonce}">window.__plainmark_paste_rich_text = ${JSON.stringify(pasteRichText)};</script>
+  <script nonce="${nonce}">window.__mathjax_font_url = ${inline_json(fontsBase)};</script>
+  <script nonce="${nonce}">window.__plainmark_mathjax = ${inline_json({ url: mathjaxUri, nonce })};</script>
+  <script nonce="${nonce}">window.__plainmark_mermaid = ${inline_json({ url: mermaidUri, nonce })};</script>
+  <script nonce="${nonce}">window.__plainmark_theme = ${inline_json(themeId)};</script>
+  <script nonce="${nonce}">window.__plainmark_table_keybindings = ${inline_json(keybindings)};</script>
+  <script nonce="${nonce}">window.__plainmark_paste_table_conversion = ${inline_json(pasteTableConversion)};</script>
+  <script nonce="${nonce}">window.__plainmark_paste_rich_text = ${inline_json(pasteRichText)};</script>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;
+}
+
+// A string value containing "</script>" or "<!--" would otherwise end or corrupt the inline script (SHELL-W-12).
+function inline_json(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
 export function getNonce(): string {
